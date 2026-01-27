@@ -275,21 +275,89 @@ def _convert_format(content: str, from_format: str, to_format: str) -> str:
 
 
 def _render_chat_pane(session_data: Dict[str, Any], agent: Any) -> None:
-    """
-    Render persistent AI chat assistant pane.
+    """Render persistent AI chat assistant pane.
 
     :param session_data: Current session data
     :param agent: AI agent instance
     """
     st.markdown("### AI Assistant")
-    
+
     # Show agent status
     agent_status = st.session_state.get("agent_status", "not_started")
-    
+
     if agent_status == "initializing":
-        st.info("Connecting to AI Agent...")
-        with st.spinner("Initializing AWS Bedrock connection..."):
-            st.caption("This may take a few seconds on first load.")
+        # Centered loading container with professional styling
+        st.markdown(
+            """
+            <style>
+            .loading-container {
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                justify-content: center;
+                padding: 3rem 2rem;
+                background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+                border-radius: 12px;
+                margin: 2rem 0;
+                box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            }
+            .loading-title {
+                color: white;
+                font-size: 1.5rem;
+                font-weight: 600;
+                margin-bottom: 1rem;
+                text-align: center;
+            }
+            .loading-subtitle {
+                color: rgba(255, 255, 255, 0.9);
+                font-size: 0.95rem;
+                text-align: center;
+                margin-bottom: 1.5rem;
+            }
+            .loading-dots {
+                display: flex;
+                gap: 0.5rem;
+                margin-top: 1rem;
+            }
+            .loading-dot {
+                width: 12px;
+                height: 12px;
+                border-radius: 50%;
+                background-color: white;
+                animation: pulse 1.5s ease-in-out infinite;
+            }
+            .loading-dot:nth-child(2) {
+                animation-delay: 0.2s;
+            }
+            .loading-dot:nth-child(3) {
+                animation-delay: 0.4s;
+            }
+            @keyframes pulse {
+                0%, 100% {
+                    opacity: 0.3;
+                    transform: scale(0.8);
+                }
+                50% {
+                    opacity: 1;
+                    transform: scale(1.2);
+                }
+            }
+            </style>
+            <div class="loading-container">
+                <div class="loading-title">Connecting to AI Agent</div>
+                <div class="loading-subtitle">
+                    Initializing AWS Bedrock connection
+                </div>
+                <div class="loading-dots">
+                    <div class="loading-dot"></div>
+                    <div class="loading-dot"></div>
+                    <div class="loading-dot"></div>
+                </div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+    elif agent_status == "failed":
     elif agent_status == "failed":
         error_msg = st.session_state.get("agent_error", "Unknown error")
         if "aws sso login" in error_msg.lower():
@@ -303,8 +371,8 @@ def _render_chat_pane(session_data: Dict[str, Any], agent: Any) -> None:
             )
         else:
             st.error(f"⚠️ AI Agent Unavailable\n\n{error_msg}")
-        
-        if st.button("🔄 Retry Connection"):
+
+        if st.button("Retry Connection", type="secondary", use_container_width=True):
             st.session_state.agent_status = "not_started"
             st.session_state.agent_init_failed = False
             st.rerun()
