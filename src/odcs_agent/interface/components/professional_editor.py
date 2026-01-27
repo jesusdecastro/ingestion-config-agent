@@ -6,7 +6,6 @@ Provides YAML/JSON editing with validation in a VSCode-style interface.
 
 import json
 import logging
-from datetime import datetime
 from typing import Any, Dict, Optional
 
 import streamlit as st
@@ -15,6 +14,85 @@ import yaml
 from .enhanced_chat import render_enhanced_chat
 
 logger = logging.getLogger(__name__)
+
+
+def _render_agent_loading_animation() -> None:
+    """Render professional loading animation for agent initialization."""
+    st.markdown(
+        """
+        <style>
+        @keyframes pulse {
+            0%, 100% { opacity: 0.4; }
+            50% { opacity: 1; }
+        }
+        
+        .loading-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 60vh;
+            text-align: center;
+        }
+        
+        .loading-box {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            padding: 3rem 4rem;
+            border-radius: 16px;
+            box-shadow: 0 8px 32px rgba(102, 126, 234, 0.3);
+        }
+        
+        .loading-title {
+            color: white;
+            font-size: 1.8rem;
+            font-weight: 600;
+            margin-bottom: 1.5rem;
+        }
+        
+        .loading-dots {
+            display: flex;
+            gap: 12px;
+            justify-content: center;
+            margin-top: 1.5rem;
+        }
+        
+        .loading-dot {
+            width: 12px;
+            height: 12px;
+            background-color: white;
+            border-radius: 50%;
+            animation: pulse 1.4s ease-in-out infinite;
+        }
+        
+        .loading-dot:nth-child(2) {
+            animation-delay: 0.2s;
+        }
+        
+        .loading-dot:nth-child(3) {
+            animation-delay: 0.4s;
+        }
+        
+        .loading-message {
+            color: rgba(255, 255, 255, 0.9);
+            font-size: 1rem;
+            margin-top: 1rem;
+        }
+        </style>
+        
+        <div class="loading-container">
+            <div class="loading-box">
+                <div class="loading-title">Connecting to AI Assistant</div>
+                <div class="loading-message">Initializing agent and loading knowledge base...</div>
+                <div class="loading-dots">
+                    <div class="loading-dot"></div>
+                    <div class="loading-dot"></div>
+                    <div class="loading-dot"></div>
+                </div>
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True
+    )
 
 
 def render_professional_ide(
@@ -30,6 +108,11 @@ def render_professional_ide(
     :param agent_status: Agent initialization status
     :returns: Action dictionary or None
     """
+    # Show loading animation if agent is initializing
+    if agent_status == "initializing":
+        _render_agent_loading_animation()
+        return None
+    
     # Top toolbar
     action = _render_toolbar(session_data)
     if action:
