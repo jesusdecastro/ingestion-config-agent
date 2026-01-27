@@ -390,7 +390,15 @@ Remember: Your goal is to make ODCS DataContract creation feel approachable, man
             self.current_section = context["current_section"]
         
         if "datacontract" in context:
-            self.current_datacontract.update(context["datacontract"])
+            datacontract_data = context["datacontract"]
+            # Validate that datacontract is a dictionary before updating
+            if isinstance(datacontract_data, dict):
+                self.current_datacontract.update(datacontract_data)
+            else:
+                logger.warning(
+                    "Invalid datacontract format in context: %s",
+                    type(datacontract_data).__name__
+                )
         
         # Track user experience level for personalized responses
         if "experience_level" in context:
@@ -601,7 +609,15 @@ Remember: Your goal is to make ODCS DataContract creation feel approachable, man
             self.current_section = context["current_section"]
         
         if "datacontract" in context:
-            self.current_datacontract.update(context["datacontract"])
+            datacontract_data = context["datacontract"]
+            # Validate that datacontract is a dictionary before updating
+            if isinstance(datacontract_data, dict):
+                self.current_datacontract.update(datacontract_data)
+            else:
+                logger.warning(
+                    "Invalid datacontract format in context: %s",
+                    type(datacontract_data).__name__
+                )
 
     def _parse_agent_response(self, response: Any) -> AgentResponse:
         """Parse Strands Agent response into AgentResponse model with enhanced UX."""
