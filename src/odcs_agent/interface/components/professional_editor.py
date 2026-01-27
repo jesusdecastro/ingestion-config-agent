@@ -1,0 +1,242 @@
+"""
+Professional IDE editor component with clean layout.
+
+Provides YAML/JSON editing with validation in a VSCode-style interface.
+"""
+
+import json
+import logging
+from datetime import datetime
+from typing import Any, Dict, Optional
+
+import streamlit as st
+import yaml
+
+from .professional_chat import render_professional_chat
+
+logger = logging.getLogger(__name__)
+
+
+def render_professional_ide(
+    session_data: Dict[str, Any],
+    agent: Any,
+    agent_status: str
+) -> Optional[Dict[str, Any]]:
+    """
+    Render professional IDE with editor and chat.
+
+    :param session_data: Current session data
+    :param agent: AI agent instance
+    :param agent_status: Agent initialization status
+    :returns: Action dictionary or None
+    """
+    # Top toolbar
+    action = _render_toolbar(session_data)
+    if action:
+        return action
+    
+    # Main layout: editor (65%) + chat (35%)
+    editor_col, chat_col = st.columns([65, 35], gap="large")
+    
+    with editor_col:
+        _render_editor_section(session_data)
+    
+    with chat_col:
+        render_professional_chat(session_data, agent, agent_status)
+    
+    return None
+
+
+def _render_toolbar(session_data: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    """Render top toolbar with session info and actions."""
+    col1, col2, col3, col4, col5 = st.columns([4, 1, 1, 1, 1])
+    
+    with col1:
+        session_name = session_data.get("name", "Untitled")
+        st.markdown(f"### {session_name}")
+        last_saved = session_data.get("last_saved", "Never")
+        st.caption(f"Last saved: {last_saved}")
+    
+    with col2:
+        completion = session_data.get("completion_percentage", 0)
+        st.metric("Progress", f"{completion}%")
+    
+    with col3:
+        if st.button("💾 Save", use_container_width=True):
+            st.session_state.manual_save = True
+    
+    with col4:
+        if st.button("📤 Export", use_container_width=True):
+            st.session_state.show_export = True
+    
+    with col5:
+        if st.button("✕ Close", use_container_width=True):
+            return {"action": "close_session"}
+    
+    st.markdown("---")
+    return None
+
+
+def _render_editor_section(session_data: Dict[str, Any]) -> None:
+    """Render editor section with format selector and validation."""
+    # Format selector and actions
+    col1, col2, col3 = st.columns([3, 1, 1])
+    
+    with col1:
+        current_format = session_data.get("format", "yaml")
+        format_option = st.selectbox(
+            "Format",
+            options=["yaml", "json"],
+            index=0 if current_format == "yaml" else 1,
+            key="format_selector"
+        )
+    
+    with col2:
+        live_validation = st.checkbox(
+            "Live Validation",
+            value=st.session_state.get("live_validation", True),
+            key="live_validation_toggle"
+        )
+    
+    with col3:
+        if st.button("✓ Validate", use_container_width=True):
+            st.session_state.trigger_validation = True
+    
+    # Get current content
+    current_content = session_data.get("content", "")
+    
+    # Handle format conversion
+    if format_option != session_data.get("format"):
+        current_content = _convert_format(
+            current_content,
+            session_data.get("format", "yaml"),
+            format_option
+        )
+        session_data["format"] = format_option
+    
+    # Code editor
+    updated_content = st.text_area(
+        "Contract Content",
+        value=current_content,
+        height=600,
+        key="code_editor",
+        label_visibility="collapsed"
+    )
+    
+    # Update session if changed
+    if updated_content != current_content:
+        session_data["content"] = updated_content
+        session_data["has_unsaved_changes"] = True
+    
+    # Show unsaved indicator
+    if session_data.get("has_unsaved_changes"):
+        st.caption("⚠ Unsaved changes")
+    
+    # Validation panel
+    if live_validation or st.session_state.get("trigger_validation"):
+        st.markdown("---")
+        st.markdown("#### Validation")
+        _render_validation(updated_content, format_option)
+        st.session_state.trigger_validation = False
+
+
+def _render_validation(content: str, format_type: str) -> None:
+    """Render validation results."""
+    if not content.strip():
+        st.info("Editor is empty")
+        return
+    
+    try:
+        # Parse content
+        if format_type == "yaml":
+            data = yaml.safe_load(content)
+        else:
+            data = json.loads(content)
+        
+        if not data:
+            st.warning("Content is empty")
+            return
+        
+        # Validate structure
+        errors, warnings = _validate_structure(data)
+        
+        # Display results
+        if not errors and not warnings:
+            st.success("✅ Valid contract")
+        else:
+            if errors:
+                with st.expander(f"❌ {len(errors)} Error(s)", expanded=True):
+                    for error in errors:
+                        st.markdown(f"- **{error['field']}**: {error['message']}")
+            
+            if warnings:
+                with st.expander(f"⚠️ {len(warnings)} Warning(s)"):
+                    for warning in warnings:
+                        st.markdown(f"- **{warning['field']}**: {warning['message']}")
+    
+    except yaml.YAMLError as e:
+        st.error(f"YAML parsing error: {e}")
+    except json.JSONDecodeError as e:
+        st.error(f"JSON parsing error: {e}")
+    except Exception as e:
+        st.error(f"Validation error: {e}")
+
+
+def _validate_structure(data: Dict[str, Any]) -> tuple:
+    """Validate contract structure."""
+    errors = []
+    warnings = []
+    
+    # Check required fields
+    required = ["apiVersion", "kind", "metadata"]
+    for field in required:
+        if field not in data:
+            errors.append({
+                "field": field,
+                "message": "Required field missing"
+            })
+    
+    # Check metadata
+    if "metadata" in data:
+        metadata = data["metadata"]
+        required_metadata = ["id", "version", "owner"]
+        for field in required_metadata:
+            if field not in metadata:
+                errors.append({
+                    "field": f"metadata.{field}",
+                    "message": "Required metadata field missing"
+                })
+    
+    # Check optional sections
+    optional = ["scheduling", "source", "target", "ingestion"]
+    missing = [s for s in optional if s not in data]
+    
+    if missing:
+        warnings.append({
+            "field": "sections",
+            "message": f"Optional sections missing: {', '.join(missing)}"
+        })
+    
+    return errors, warnings
+
+
+def _convert_format(content: str, from_format: str, to_format: str) -> str:
+    """Convert between YAML and JSON."""
+    if not content.strip():
+        return content
+    
+    try:
+        if from_format == "yaml":
+            data = yaml.safe_load(content)
+        else:
+            data = json.loads(content)
+        
+        if to_format == "yaml":
+            return yaml.dump(data, default_flow_style=False, sort_keys=False)
+        
+        return json.dumps(data, indent=2)
+    
+    except Exception as e:
+        logger.error("Format conversion failed: %s", e)
+        st.error(f"Failed to convert format: {e}")
+        return content
