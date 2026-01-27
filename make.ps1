@@ -496,14 +496,9 @@ function Start-Application {
     Write-Host ""
     
     try {
-        # Use UV to run if available, otherwise use direct streamlit
-        if (Test-UvInstallation) {
-            Write-Step "Running with UV..."
-            & $Global:Config.UvCmd run streamlit run run_ide.py --server.port $Global:Config.StreamlitPort
-        } else {
-            Write-Step "Running with direct streamlit..."
-            streamlit run run_ide.py --server.port $Global:Config.StreamlitPort
-        }
+        # Use streamlit directly for better compatibility
+        Write-Step "Running with streamlit..."
+        streamlit run run_ide.py --server.port $Global:Config.StreamlitPort
     } catch {
         Write-Error "Failed to start Streamlit application: $_"
         return $false
@@ -595,14 +590,9 @@ function Start-IDEApplication {
     Write-Host ""
     
     try {
-        # Use UV to run if available, otherwise use direct streamlit
-        if (Test-UvInstallation) {
-            Write-Step "Running with UV (using native TLS)..."
-            & $Global:Config.UvCmd run --native-tls streamlit run run_ide.py --server.port $port
-        } else {
-            Write-Step "Running with direct streamlit..."
-            streamlit run run_ide.py --server.port $port
-        }
+        # Use streamlit directly for better compatibility
+        Write-Step "Running with streamlit..."
+        streamlit run run_ide.py --server.port $port
     } catch {
         Write-Error "Failed to start ODCS IDE: $_"
         return $false
