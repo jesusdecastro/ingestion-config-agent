@@ -64,6 +64,10 @@ class ODCSAgent:
         self.conversation_history: List[Dict[str, Any]] = []
         self.current_section: Optional[ODCSSection] = None
         self.current_datacontract: Dict[str, Any] = {}
+        
+        # Editor modification tracking
+        self._modified_content: Optional[str] = None
+        self._modification_reason: Optional[str] = None
 
     def _initialize_agent(self) -> None:
         """Initialize the Strands Agent with Bedrock model and tools."""
@@ -84,6 +88,7 @@ class ODCSAgent:
                 model=model,
                 tools=[
                     self._validate_datacontract_tool,
+                    self._update_editor_content_tool,
                     self._search_odcs_documentation_tool,
                     self._load_template_tool,
                     self._suggest_field_values_tool,
@@ -160,7 +165,9 @@ RESPONSE STRUCTURE:
 Remember: Your goal is to make ODCS DataContract creation feel approachable, manageable, and even enjoyable for users of all experience levels."""
 
     @tool
-    def _validate_datacontract_tool(self, contract_data: Dict[str, Any]) -> Dict[str, Any]:
+    def _validate_datacontract_tool(
+        self, contract_data: Dict[str, Any]
+    ) -> Dict[str, Any]:
         """
         Validates a DataContract against ODCS specification using Pydantic models.
         
@@ -198,11 +205,47 @@ Remember: Your goal is to make ODCS DataContract creation feel approachable, man
             }
 
         except Exception as e:
-            logger.error(f"Validation error: {e}")
+            logger.error("Validation error: %s", e)
             return {
                 "is_valid": False,
                 "error": str(e),
                 "suggestions": ["Check data format and required fields"]
+            }
+
+    @tool
+    def _update_editor_content_tool(
+        self, content: str, reason: str
+    ) -> Dict[str, Any]:
+        """
+        Updates the ODCS editor content.
+        
+        Use this tool when you need to modify the DataContract in the editor
+        based on user requests or to fix validation errors.
+        
+        Args:
+            content: New YAML/JSON content for the editor
+            reason: Brief explanation of why the content is being updated
+            
+        Returns:
+            Dictionary with success status and message
+        """
+        try:
+            # Store the modified content in agent state
+            self._modified_content = content
+            self._modification_reason = reason
+            
+            return {
+                "success": True,
+                "message": f"Editor content updated: {reason}",
+                "content_length": len(content)
+            }
+        
+        except Exception as e:
+            logger.error("Editor update error: %s", e)
+            return {
+                "success": False,
+                "error": str(e),
+                "message": "Failed to update editor content"
             }
 
     @tool
@@ -651,7 +694,9 @@ Remember: Your goal is to make ODCS DataContract creation feel approachable, man
         """Parse Strands Agent response into AgentResponse model with enhanced UX."""
         try:
             # Extract message from response
-            message = str(response) if response else "I'm here to help! What would you like to work on?"
+            message = str(response) if response else (
+                "I'm here to help! What would you like to work on?"
+            )
             
             # Enhance message with context-aware improvements
             message = self._enhance_response_message(message)
@@ -662,14 +707,25 @@ Remember: Your goal is to make ODCS DataContract creation feel approachable, man
             # Generate contextual next steps
             next_steps = self._generate_contextual_next_steps()
 
-            return AgentResponse(
+            # Create response with modified content if available
+            agent_response = AgentResponse(
                 message=message,
                 suggestions=suggestions,
                 next_steps=next_steps,
             )
+            
+            # Attach modified content if tool was used
+            if self._modified_content:
+                agent_response.modified_content = self._modified_content
+                agent_response.modification_reason = self._modification_reason
+                # Reset for next interaction
+                self._modified_content = None
+                self._modification_reason = None
+            
+            return agent_response
 
         except Exception as e:
-            logger.error(f"Error parsing agent response: {e}")
+            logger.error("Error parsing agent response: %s", e)
             return self._get_empathetic_fallback_response(str(e))
 
     def _enhance_response_message(self, message: str) -> str:

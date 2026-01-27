@@ -83,3 +83,9 @@ class AgentResponse(BaseModel):
     next_steps: List[str] = Field(
         default_factory=list, description="Recommended next steps"
     )
+    modified_content: Optional[str] = Field(
+        None, description="Modified editor content if tool was used"
+    )
+    modification_reason: Optional[str] = Field(
+        None, description="Reason for content modification"
+    )
