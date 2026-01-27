@@ -25,11 +25,13 @@ def render_professional_chat(
     :param agent: AI agent instance
     :param agent_status: Agent status (not_started, initializing, ready, failed)
     """
-    # Chat container with fixed height
+    # Chat header
     st.markdown("### AI Assistant")
     
     # Status indicator
     _render_status_indicator(agent_status)
+    
+    st.markdown("")  # Spacing
     
     # Chat history with scrollable container
     chat_history = session_data.get("chat_history", [])
@@ -50,29 +52,34 @@ def render_professional_chat(
 def _render_status_indicator(agent_status: str) -> None:
     """Render agent status indicator."""
     if agent_status == "initializing":
-        st.info("🔄 Connecting to AI...")
+        st.info("⏳ Connecting to AI...")
     elif agent_status == "ready":
-        st.success("✅ Connected")
+        st.success("✅ AI Connected")
     elif agent_status == "failed":
         error_msg = st.session_state.get("agent_error", "")
         if "sso" in error_msg.lower() or "expired" in error_msg.lower():
-            st.error("⚠️ AWS session expired. Run: `aws sso login --profile GR_Data`")
+            st.error("⚠️ AWS session expired")
+            st.caption("Run: `aws sso login --profile tribu-aws`")
         else:
-            st.error("⚠️ Connection failed")
+            st.error("⚠️ AI Connection Failed")
+            with st.expander("Error Details"):
+                st.code(error_msg)
         
-        if st.button("Retry", key="retry_agent"):
+        if st.button("Retry Connection", key="retry_agent"):
             st.session_state.agent_status = "not_started"
             st.rerun()
+    else:
+        st.info("⏳ Initializing AI...")
 
 
 def _render_empty_state(agent_status: str) -> None:
     """Render empty chat state."""
     if agent_status == "ready":
-        st.info("💬 Ask me anything about ODCS contracts")
+        st.info("Ask questions about ODCS contracts, validation, or best practices.")
     elif agent_status == "initializing":
-        st.info("⏳ AI is connecting...")
+        st.info("AI is connecting... Please wait.")
     else:
-        st.info("ℹ️ AI unavailable. Editor still functional.")
+        st.info("AI unavailable. Editor remains functional.")
 
 
 def _render_message_history(chat_history: List[Dict[str, Any]]) -> None:

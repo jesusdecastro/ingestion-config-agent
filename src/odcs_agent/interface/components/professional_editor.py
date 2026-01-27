@@ -49,11 +49,33 @@ def render_professional_ide(
 
 def _render_toolbar(session_data: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     """Render top toolbar with session info and actions."""
-    col1, col2, col3, col4, col5 = st.columns([4, 1, 1, 1, 1])
+    # Elegant header container
+    st.markdown(
+        """
+        <div style="
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            padding: 1.5rem;
+            border-radius: 8px;
+            margin-bottom: 1.5rem;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        ">
+            <div style="color: white; font-size: 1.5rem; font-weight: 600;">
+                ODCS IDE
+            </div>
+            <div style="color: rgba(255,255,255,0.9); font-size: 0.9rem; margin-top: 0.25rem;">
+                Professional DataContract Development Environment
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True
+    )
+    
+    # Session info and actions bar
+    col1, col2, col3, col4, col5, col6 = st.columns([3, 1, 1, 1, 1, 1])
     
     with col1:
         session_name = session_data.get("name", "Untitled")
-        st.markdown(f"### {session_name}")
+        st.markdown(f"**{session_name}**")
         last_saved = session_data.get("last_saved", "Never")
         st.caption(f"Last saved: {last_saved}")
     
@@ -62,15 +84,19 @@ def _render_toolbar(session_data: Dict[str, Any]) -> Optional[Dict[str, Any]]:
         st.metric("Progress", f"{completion}%")
     
     with col3:
-        if st.button("💾 Save", use_container_width=True):
+        if st.button("Save", use_container_width=True, key="save_btn"):
             st.session_state.manual_save = True
     
     with col4:
-        if st.button("📤 Export", use_container_width=True):
+        if st.button("Export", use_container_width=True, key="export_btn"):
             st.session_state.show_export = True
     
     with col5:
-        if st.button("✕ Close", use_container_width=True):
+        if st.button("Settings", use_container_width=True, key="settings_btn"):
+            st.session_state.show_settings = True
+    
+    with col6:
+        if st.button("Close", use_container_width=True, key="close_btn"):
             return {"action": "close_session"}
     
     st.markdown("---")
@@ -79,8 +105,11 @@ def _render_toolbar(session_data: Dict[str, Any]) -> Optional[Dict[str, Any]]:
 
 def _render_editor_section(session_data: Dict[str, Any]) -> None:
     """Render editor section with format selector and validation."""
+    # Editor header
+    st.markdown("### Contract Editor")
+    
     # Format selector and actions
-    col1, col2, col3 = st.columns([3, 1, 1])
+    col1, col2, col3, col4 = st.columns([2, 2, 1, 1])
     
     with col1:
         current_format = session_data.get("format", "yaml")
@@ -99,8 +128,14 @@ def _render_editor_section(session_data: Dict[str, Any]) -> None:
         )
     
     with col3:
-        if st.button("✓ Validate", use_container_width=True):
+        if st.button("Validate", use_container_width=True, key="validate_btn"):
             st.session_state.trigger_validation = True
+    
+    with col4:
+        if st.button("Format", use_container_width=True, key="format_btn"):
+            st.session_state.trigger_format = True
+    
+    st.markdown("")  # Spacing
     
     # Get current content
     current_content = session_data.get("content", "")
@@ -135,7 +170,7 @@ def _render_editor_section(session_data: Dict[str, Any]) -> None:
     # Validation panel
     if live_validation or st.session_state.get("trigger_validation"):
         st.markdown("---")
-        st.markdown("#### Validation")
+        st.markdown("#### Validation Results")
         _render_validation(updated_content, format_option)
         st.session_state.trigger_validation = False
 

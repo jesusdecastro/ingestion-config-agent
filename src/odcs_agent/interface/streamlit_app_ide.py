@@ -148,7 +148,7 @@ class ODCSIDEApp:
             <style>
             /* Main container */
             .main .block-container {
-                padding-top: 1rem;
+                padding-top: 0.5rem;
                 padding-bottom: 1rem;
                 max-width: 100%;
             }
@@ -171,27 +171,28 @@ class ODCSIDEApp:
 
             /* Button styling */
             .stButton > button {
-                border-radius: 4px;
+                border-radius: 6px;
                 font-weight: 500;
                 transition: all 0.2s ease;
                 border: 1px solid #ddd;
+                padding: 0.5rem 1rem;
             }
 
             .stButton > button:hover {
                 transform: translateY(-1px);
-                box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+                box-shadow: 0 2px 8px rgba(0,0,0,0.15);
             }
 
             /* Primary button */
             .stButton>button[kind="primary"] {
-                background-color: #EC0000;
-                border-color: #EC0000;
+                background-color: #0066cc;
+                border-color: #0066cc;
                 color: white;
             }
 
             .stButton>button[kind="primary"]:hover {
-                background-color: #C00000;
-                border-color: #C00000;
+                background-color: #0052a3;
+                border-color: #0052a3;
             }
 
             /* Form styling */
@@ -203,6 +204,12 @@ class ODCSIDEApp:
             /* Metrics */
             [data-testid="stMetricValue"] {
                 font-size: 1.5rem;
+                font-weight: 600;
+            }
+
+            [data-testid="stMetricLabel"] {
+                font-size: 0.875rem;
+                color: #666;
             }
 
             /* Selectbox */
@@ -214,24 +221,52 @@ class ODCSIDEApp:
             .streamlit-expanderHeader {
                 font-weight: 500;
                 border-radius: 4px;
+                background-color: #f8f9fa;
             }
 
             /* Success/Error messages */
             .stSuccess, .stError, .stWarning, .stInfo {
-                border-radius: 4px;
+                border-radius: 6px;
                 padding: 0.75rem 1rem;
+                border-left: 4px solid;
+            }
+
+            .stSuccess {
+                border-left-color: #28a745;
+            }
+
+            .stError {
+                border-left-color: #dc3545;
+            }
+
+            .stWarning {
+                border-left-color: #ffc107;
+            }
+
+            .stInfo {
+                border-left-color: #17a2b8;
             }
 
             /* Divider */
             hr {
-                margin: 1rem 0;
-                border-color: #e0e0e0;
+                margin: 1.5rem 0;
+                border: none;
+                border-top: 1px solid #e0e0e0;
             }
 
             /* Caption */
             .stCaption {
                 color: #666;
                 font-size: 0.875rem;
+            }
+
+            /* Toolbar styling */
+            .toolbar-container {
+                background-color: #f8f9fa;
+                padding: 1rem;
+                border-radius: 8px;
+                margin-bottom: 1rem;
+                border: 1px solid #e0e0e0;
             }
             </style>
             """,
@@ -358,16 +393,16 @@ class ODCSIDEApp:
             
             try:
                 logger.info("Initializing AI agent...")
-                with st.spinner("Connecting to AI Agent..."):
-                    agent = AgentFactory.create_agent_with_fallbacks(
-                        config=self.config,
-                        enable_rag=True,
-                        enable_templates=True
-                    )
-                    st.session_state.agent = agent
-                    st.session_state.agent_status = "ready"
-                    logger.info("AI agent initialized successfully")
-                    return agent
+                agent = AgentFactory.create_agent_with_fallbacks(
+                    config=self.config,
+                    enable_rag=True,
+                    enable_templates=True
+                )
+                st.session_state.agent = agent
+                st.session_state.agent_status = "ready"
+                logger.info("AI agent initialized successfully")
+                # Force rerun to update UI
+                st.rerun()
             except Exception as e:
                 logger.error("Agent initialization failed: %s", e)
                 st.session_state.agent_status = "failed"
