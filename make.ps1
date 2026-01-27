@@ -496,9 +496,9 @@ function Start-Application {
     Write-Host ""
     
     try {
-        # Use streamlit directly for better compatibility
+        # Use python -m streamlit for better compatibility
         Write-Step "Running with streamlit..."
-        streamlit run run_ide.py --server.port $Global:Config.StreamlitPort
+        python -m streamlit run run_ide.py --server.port $Global:Config.StreamlitPort
     } catch {
         Write-Error "Failed to start Streamlit application: $_"
         return $false
@@ -590,9 +590,9 @@ function Start-IDEApplication {
     Write-Host ""
     
     try {
-        # Use streamlit directly for better compatibility
+        # Use python -m streamlit for better compatibility
         Write-Step "Running with streamlit..."
-        streamlit run run_ide.py --server.port $port
+        python -m streamlit run run_ide.py --server.port $port
     } catch {
         Write-Error "Failed to start ODCS IDE: $_"
         return $false
