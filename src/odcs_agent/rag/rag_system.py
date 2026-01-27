@@ -44,20 +44,27 @@ class RAGSystem:
         knowledge_base: Optional[KnowledgeBase] = None,
         search_engine: Optional[SemanticSearchEngine] = None,
         storage_path: Optional[Path] = None,
-        model_name: str = "all-MiniLM-L6-v2",
-        use_faiss: bool = True
+        model_name: str = "amazon.titan-embed-text-v2:0",
+        use_faiss: bool = True,
+        use_bedrock_embeddings: bool = True,
+        boto_session: Optional[Any] = None,
+        aws_region: str = "us-east-1"
     ):
         """Initialize RAG system with knowledge base and search engine.
 
         :param knowledge_base: Knowledge base instance
         :param search_engine: Semantic search engine instance
         :param storage_path: Path for knowledge base storage
-        :param model_name: Embedding model name for search engine
+        :param model_name: Embedding model name
         :param use_faiss: Whether to use FAISS for vector search
+        :param use_bedrock_embeddings: Use Bedrock instead of HuggingFace
+        :param boto_session: Boto3 session for AWS
+        :param aws_region: AWS region for Bedrock
         """
         self.storage_path = storage_path or Path("data/knowledge_base")
         self.model_name = model_name
         self.use_faiss = use_faiss
+        self.use_bedrock_embeddings = use_bedrock_embeddings
 
         # Initialize knowledge base
         self.knowledge_base = knowledge_base or KnowledgeBase(
@@ -65,10 +72,24 @@ class RAGSystem:
         )
 
         # Initialize search engine
-        self.search_engine = search_engine or SemanticSearchEngine(
-            model_name=self.model_name,
-            cache_dir=self.storage_path.parent / "models"
-        )
+        if search_engine:
+            self.search_engine = search_engine
+        else:
+            if use_bedrock_embeddings:
+                logger.info("Initializing RAG with Bedrock embeddings: %s", model_name)
+                self.search_engine = SemanticSearchEngine(
+                    embedding_provider="bedrock",
+                    model_name=model_name,
+                    boto_session=boto_session,
+                    aws_region=aws_region
+                )
+            else:
+                logger.info("Initializing RAG with HuggingFace embeddings: %s", model_name)
+                self.search_engine = SemanticSearchEngine(
+                    embedding_provider="huggingface",
+                    model_name=model_name,
+                    cache_dir=self.storage_path.parent / "models"
+                )
 
         # Initialize FAISS store if enabled
         self.faiss_store = None

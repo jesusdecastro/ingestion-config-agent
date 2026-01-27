@@ -3,10 +3,9 @@
 import logging
 import time
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import numpy as np
-from sentence_transformers import SentenceTransformer
 
 from ..models.base import ODCSBaseModel
 from .models import KnowledgeDocument, DocumentSearchResult
@@ -30,20 +29,59 @@ class SemanticSearchEngine:
 
     def __init__(
         self,
-        model_name: str = "all-MiniLM-L6-v2",
-        cache_dir: Path | None = None
+        embedding_provider: Literal["bedrock", "huggingface"] = "bedrock",
+        model_name: str | None = None,
+        cache_dir: Path | None = None,
+        boto_session: Any | None = None,
+        aws_region: str = "us-east-1"
     ):
         """Initialize semantic search engine.
 
-        :param model_name: SentenceTransformer model name
-        :param cache_dir: Directory for model caching
+        :param embedding_provider: Provider for embeddings (bedrock or huggingface)
+        :param model_name: Model name (provider-specific)
+        :param cache_dir: Directory for model caching (HuggingFace only)
+        :param boto_session: Boto3 session for AWS (Bedrock only)
+        :param aws_region: AWS region for Bedrock
         """
-        self.model_name = model_name
+        self.embedding_provider = embedding_provider
         self.cache_dir = cache_dir or Path("data/models")
         self.cache_dir.mkdir(parents=True, exist_ok=True)
 
-        self._model: SentenceTransformer | None = None
+        self._embedding_engine: Any | None = None
         self._embedding_dim: int | None = None
+
+        # Initialize embedding engine based on provider
+        if embedding_provider == "bedrock":
+            from .bedrock_embeddings import (
+                BedrockEmbeddingEngine,
+                BedrockEmbeddingConfig
+            )
+
+            config = BedrockEmbeddingConfig(
+                model_id=model_name or "amazon.titan-embed-text-v2:0",
+                region_name=aws_region,
+                dimensions=1024,
+                normalize=True
+            )
+            self._embedding_engine = BedrockEmbeddingEngine(
+                config=config,
+                boto_session=boto_session
+            )
+            self._embedding_dim = config.dimensions
+            logger.info(
+                "SemanticSearchEngine initialized with Bedrock: %s",
+                config.model_id
+            )
+        else:
+            # Fallback to HuggingFace
+            from sentence_transformers import SentenceTransformer
+
+            self.model_name = model_name or "all-MiniLM-L6-v2"
+            self._hf_model: SentenceTransformer | None = None
+            logger.info(
+                "SemanticSearchEngine initialized with HuggingFace: %s",
+                self.model_name
+            )
 
         # Query preprocessing patterns
         self._stop_words = {
@@ -53,35 +91,44 @@ class SemanticSearchEngine:
             'had', 'what', 'said', 'each', 'which', 'she', 'do', 'how'
         }
 
-        logger.info("SemanticSearchEngine initialized with model: %s", model_name)
-    
     @property
-    def model(self) -> SentenceTransformer:
+    def model(self) -> Any:
         """Lazy load the embedding model."""
-        if self._model is None:
+        if self.embedding_provider == "bedrock":
+            return self._embedding_engine
+
+        # HuggingFace fallback
+        if self._hf_model is None:
             try:
-                logger.info("Loading embedding model: %s", self.model_name)
-                self._model = SentenceTransformer(
+                from sentence_transformers import SentenceTransformer
+
+                logger.info("Loading HuggingFace model: %s", self.model_name)
+                self._hf_model = SentenceTransformer(
                     self.model_name,
                     cache_folder=str(self.cache_dir)
                 )
-                self._embedding_dim = self._model.get_sentence_embedding_dimension()
-                logger.info("Model loaded successfully, embedding dimension: %d",
-                           self._embedding_dim)
+                self._embedding_dim = self._hf_model.get_sentence_embedding_dimension()
+                logger.info(
+                    "Model loaded successfully, embedding dimension: %d",
+                    self._embedding_dim
+                )
             except Exception as exc:
                 logger.error("Failed to load embedding model: %s", exc)
                 raise RuntimeError(f"Failed to load embedding model: {exc}") from exc
 
-        return self._model
-    
+        return self._hf_model
+
     @property
     def embedding_dimension(self) -> int:
         """Get embedding dimension."""
         if self._embedding_dim is None:
-            # Trigger model loading
-            _ = self.model
+            if self.embedding_provider == "bedrock":
+                self._embedding_dim = self._embedding_engine.embedding_dimension
+            else:
+                # Trigger model loading for HuggingFace
+                _ = self.model
         return self._embedding_dim or 384  # Default for all-MiniLM-L6-v2
-    
+
     def embed_query(self, query: str) -> list[float]:
         """Convert query to vector embedding.
 
@@ -96,16 +143,18 @@ class SemanticSearchEngine:
         try:
             start_time = time.time()
 
-            # Generate embedding
-            embedding = self.model.encode(query.strip(), convert_to_numpy=True)
+            if self.embedding_provider == "bedrock":
+                # Use Bedrock embeddings
+                embedding_list = self._embedding_engine.embed_text(query.strip())
+            else:
+                # Use HuggingFace embeddings
+                embedding = self.model.encode(query.strip(), convert_to_numpy=True)
+                embedding_list = embedding.tolist()
 
-            # Convert to list and normalize
-            embedding_list = embedding.tolist()
-
-            # Normalize the embedding vector
-            norm = np.linalg.norm(embedding_list)
-            if norm > 0:
-                embedding_list = [x / norm for x in embedding_list]
+                # Normalize the embedding vector
+                norm = np.linalg.norm(embedding_list)
+                if norm > 0:
+                    embedding_list = [x / norm for x in embedding_list]
 
             elapsed_time = time.time() - start_time
             logger.debug("Generated embedding for query in %.3fs", elapsed_time)

@@ -241,30 +241,34 @@ class AgentFactory:
             raise
 
     @staticmethod
-    def _create_rag_system(config: Config) -> Optional[Any]:
-        """
-        Create RAG system instance.
+    def _create_rag_system(
+        config: Config,
+        boto_session: Optional[Any] = None
+    ) -> Optional[Any]:
+        """Create RAG system instance.
 
-        Args:
-            config: Configuration object
-
-        Returns:
-            RAG system instance or None if creation fails
+        :param config: Configuration object
+        :param boto_session: Boto3 session for AWS Bedrock
+        :returns: RAG system instance or None if creation fails
         """
         try:
             from ..rag.rag_system import RAGSystem
             from pathlib import Path
-            
-            # Create RAG system with FAISS support
+
+            # Create RAG system with Bedrock embeddings
             kb_path = Path(config.knowledge_base_dir)
             rag_system = RAGSystem(
                 storage_path=kb_path,
-                use_faiss=True
+                use_faiss=True,
+                use_bedrock_embeddings=True,
+                boto_session=boto_session,
+                aws_region=config.aws_region,
+                model_name="amazon.titan-embed-text-v2:0"
             )
-            
-            logger.info("RAG system created successfully")
+
+            logger.info("RAG system created successfully with Bedrock embeddings")
             return rag_system
-            
+
         except Exception as e:
             logger.error(f"RAG system creation failed: {e}")
             return None
