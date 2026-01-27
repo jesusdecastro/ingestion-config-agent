@@ -361,10 +361,22 @@ Remember: Your goal is to make ODCS DataContract creation feel approachable, man
             
             # Route to specialized handlers for better responses
             if user_intent in ['validation_request', 'error_help', 'field_help']:
-                response = self._handle_specialized_request(user_input, user_intent, agent_context)
+                response = self._handle_specialized_request(
+                    user_input, user_intent, agent_context
+                )
             else:
                 # Process with Strands Agent for general conversation
-                response = self.agent.process(user_input, context=agent_context)
+                # Strands Agent uses invoke_async, not process
+                import asyncio
+                try:
+                    loop = asyncio.get_event_loop()
+                except RuntimeError:
+                    loop = asyncio.new_event_loop()
+                    asyncio.set_event_loop(loop)
+                
+                response = loop.run_until_complete(
+                    self.agent.invoke_async(user_input, context=agent_context)
+                )
 
             # Parse agent response with enhanced UX
             agent_response = self._parse_agent_response(response)
@@ -459,7 +471,9 @@ Remember: Your goal is to make ODCS DataContract creation feel approachable, man
         
         return agent_context
 
-    def _handle_specialized_request(self, user_input: str, intent: str, context: Dict[str, Any]) -> str:
+    def _handle_specialized_request(
+        self, user_input: str, intent: str, context: Dict[str, Any]
+    ) -> str:
         """Handle specialized requests with targeted responses."""
         try:
             if intent == 'validation_request':
@@ -470,10 +484,24 @@ Remember: Your goal is to make ODCS DataContract creation feel approachable, man
                 return self._handle_error_help_specialized(user_input, context)
             else:
                 # Fall back to general agent processing
-                return self.agent.process(user_input, context=context)
+                import asyncio
+                try:
+                    loop = asyncio.get_event_loop()
+                except RuntimeError:
+                    loop = asyncio.new_event_loop()
+                    asyncio.set_event_loop(loop)
+                
+                return loop.run_until_complete(
+                    self.agent.invoke_async(user_input, context=context)
+                )
         except Exception as e:
-            logger.error(f"Error in specialized request handling: {e}")
-            return f"I understand you need help with {intent.replace('_', ' ')}, but I'm having trouble processing that right now. Can you try rephrasing your request?"
+            logger.error("Error in specialized request handling: %s", e)
+            intent_display = intent.replace('_', ' ')
+            return (
+                f"I understand you need help with {intent_display}, but I'm "
+                "having trouble processing that right now. Can you try "
+                "rephrasing your request?"
+            )
 
     def _handle_validation_request_specialized(self, context: Dict[str, Any]) -> str:
         """Handle validation requests with detailed, user-friendly feedback."""
