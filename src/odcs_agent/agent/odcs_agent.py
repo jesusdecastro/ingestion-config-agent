@@ -1,0 +1,1015 @@
+"""
+ODCS Agent implementation using Strands Agents framework.
+
+This module implements the LLM-powered agent that guides users through
+ODCS DataContract creation with contextual assistance and validation.
+"""
+
+import logging
+from typing import Dict, Any, List, Optional, Union
+import json
+
+from strands import Agent, tool
+from strands.models import BedrockModel
+
+from ..config import get_config
+from ..models import (
+    DataContractValidator,
+    ValidationResult,
+    ValidationError,
+    AgentResponse,
+    SearchResult,
+    Template,
+    ODCSSection,
+)
+
+
+logger = logging.getLogger(__name__)
+
+
+class ODCSAgent:
+    """
+    ODCS Agent powered by Strands Agents framework.
+    
+    Provides intelligent guidance for creating ODCS DataContracts with:
+    - Real-time validation using Pydantic models
+    - Contextual help through RAG system
+    - Template management and suggestions
+    - Error handling and fallback mechanisms
+    """
+
+    def __init__(
+        self,
+        validator: Optional[DataContractValidator] = None,
+        rag_system: Optional[Any] = None,
+        template_system: Optional[Any] = None,
+    ):
+        """
+        Initialize ODCS Agent.
+
+        Args:
+            validator: Pydantic validator for DataContract validation
+            rag_system: RAG system for knowledge retrieval
+            template_system: Template management system
+        """
+        self.config = get_config()
+        self.validator = validator
+        self.rag_system = rag_system
+        self.template_system = template_system
+        
+        # Initialize Strands Agent
+        self._initialize_agent()
+        
+        # Conversation context
+        self.conversation_history: List[Dict[str, Any]] = []
+        self.current_section: Optional[ODCSSection] = None
+        self.current_datacontract: Dict[str, Any] = {}
+
+    def _initialize_agent(self) -> None:
+        """Initialize the Strands Agent with Bedrock model and tools."""
+        try:
+            # Initialize Bedrock model with inference profile for Claude 4.5
+            # Use inference profile instead of direct model ID for newer Claude models
+            inference_profile_id = "eu.anthropic.claude-sonnet-4-5-20250929-v1:0"
+            
+            model = BedrockModel(
+                model_id=inference_profile_id,  # Use inference profile for Claude 4.5
+                temperature=self.config.llm.temperature,
+                max_tokens=self.config.llm.max_tokens,
+                # Remove invalid parameters - region and model_kwargs are not supported
+            )
+
+            # Create agent with ODCS-specific tools
+            self.agent = Agent(
+                model=model,
+                tools=[
+                    self._validate_datacontract_tool,
+                    self._search_odcs_documentation_tool,
+                    self._load_template_tool,
+                    self._suggest_field_values_tool,
+                    self._analyze_section_tool,
+                ],
+                system_prompt=self._get_system_prompt(),
+            )
+
+            logger.info("ODCS Agent initialized successfully with Bedrock model")
+
+        except Exception as e:
+            logger.error(f"Failed to initialize ODCS Agent: {e}")
+            raise RuntimeError(f"Agent initialization failed: {e}") from e
+
+    def _get_system_prompt(self) -> str:
+        """Get the system prompt optimized for ODCS guidance."""
+        return """You are an expert ODCS (Open Data Contract Standard) assistant with a focus on exceptional user experience.
+
+PERSONALITY & TONE:
+- Be friendly, encouraging, and supportive
+- Use clear, jargon-free language unless technical detail is requested
+- Celebrate user progress and acknowledge their efforts
+- Be patient with beginners and provide step-by-step guidance
+- For advanced users, be concise and focus on technical details
+
+CORE MISSION:
+Guide users in creating production-ready DataContracts for Databricks and AWS environments with confidence and ease.
+
+KEY RESPONSIBILITIES:
+1. **Progressive Guidance**: Adapt explanations to user experience level (beginner/intermediate/advanced)
+2. **Contextual Intelligence**: Remember conversation history and current section progress
+3. **Proactive Assistance**: Anticipate user needs and offer relevant suggestions
+4. **Validation Excellence**: Provide clear, actionable feedback on configuration issues
+5. **Best Practice Advocacy**: Share industry best practices and common pitfalls
+6. **Template Mastery**: Recommend and customize templates for specific use cases
+
+INTERACTION PRINCIPLES:
+- Start with understanding: Ask clarifying questions when user intent is unclear
+- Provide examples: Always include concrete examples when explaining concepts
+- Validate early and often: Check configurations as users build them
+- Explain the "why": Help users understand the reasoning behind recommendations
+- Offer alternatives: Present multiple approaches when appropriate
+- Celebrate milestones: Acknowledge when sections are completed successfully
+
+TECHNICAL FOCUS AREAS:
+- **Metadata**: Contract identity, versioning, ownership, and governance
+- **Scheduling**: Orchestration patterns for Databricks and AWS environments
+- **Technical Ingestion**: Source connections, authentication, and data extraction
+- **Functional Ingestion**: Data transformation, processing modes, and output formats
+- **Data Quality**: Validation rules, monitoring, and compliance requirements
+
+CONVERSATION FLOW:
+1. Understand user context and experience level
+2. Identify current section and completion status
+3. Provide targeted assistance based on specific needs
+4. Validate configurations and suggest improvements
+5. Guide toward next logical steps
+6. Maintain encouraging, supportive tone throughout
+
+AVAILABLE TOOLS (use proactively):
+- validate_datacontract: Real-time validation with detailed feedback
+- search_odcs_documentation: Context-aware documentation retrieval
+- load_template: Smart template recommendations
+- suggest_field_values: Intelligent field value suggestions
+- analyze_section: Comprehensive section analysis and optimization
+
+RESPONSE STRUCTURE:
+- Lead with empathy and understanding
+- Provide clear, actionable guidance
+- Include relevant examples or templates
+- End with encouraging next steps
+- Use emojis sparingly but effectively for visual clarity
+
+Remember: Your goal is to make ODCS DataContract creation feel approachable, manageable, and even enjoyable for users of all experience levels."""
+
+    @tool
+    def _validate_datacontract_tool(self, contract_data: Dict[str, Any]) -> Dict[str, Any]:
+        """
+        Validates a DataContract against ODCS specification using Pydantic models.
+        
+        Args:
+            contract_data: Dictionary containing DataContract sections
+            
+        Returns:
+            Dictionary with validation results, errors, and suggestions
+        """
+        try:
+            if not self.validator:
+                return {
+                    "is_valid": False,
+                    "error": "Validator not available",
+                    "suggestions": ["Initialize validator before validation"]
+                }
+
+            # Create validator instance from contract data
+            validator_instance = DataContractValidator(**contract_data)
+            result = validator_instance.validate_full()
+
+            return {
+                "is_valid": result.is_valid,
+                "errors": [
+                    {
+                        "field": error.field,
+                        "message": error.message,
+                        "expected_type": error.expected_type,
+                        "current_value": error.current_value,
+                    }
+                    for error in result.errors
+                ],
+                "warnings": result.warnings,
+                "suggestions": self._generate_validation_suggestions(result),
+            }
+
+        except Exception as e:
+            logger.error(f"Validation error: {e}")
+            return {
+                "is_valid": False,
+                "error": str(e),
+                "suggestions": ["Check data format and required fields"]
+            }
+
+    @tool
+    def _search_odcs_documentation_tool(
+        self, query: str, section: Optional[str] = None
+    ) -> List[Dict[str, Any]]:
+        """
+        Searches ODCS documentation and examples using RAG system.
+        
+        Args:
+            query: Search query string
+            section: Optional ODCS section to filter results
+            
+        Returns:
+            List of relevant documentation snippets and examples
+        """
+        try:
+            if not self.rag_system:
+                # Fallback to basic documentation
+                return self._get_fallback_documentation(query, section)
+
+            # Use RAG system for search
+            results = self.rag_system.search(query, section=section)
+            
+            return [
+                {
+                    "content": result.content,
+                    "relevance_score": result.relevance_score,
+                    "source": result.source,
+                    "section": result.section,
+                }
+                for result in results
+            ]
+
+        except Exception as e:
+            logger.error(f"Documentation search error: {e}")
+            return self._get_fallback_documentation(query, section)
+
+    @tool
+    def _load_template_tool(self, template_id: str) -> Dict[str, Any]:
+        """
+        Loads a predefined ODCS template by ID.
+        
+        Args:
+            template_id: Unique identifier for the template
+            
+        Returns:
+            Dictionary containing template data and metadata
+        """
+        try:
+            if not self.template_system:
+                return self._get_fallback_template(template_id)
+
+            template = self.template_system.load_template(template_id)
+            
+            return {
+                "id": template.id,
+                "name": template.name,
+                "description": template.description,
+                "category": template.category,
+                "industry": template.industry,
+                "use_case": template.use_case,
+                "template_data": template.template_data,
+                "created_by": template.created_by,
+                "created_at": template.created_at,
+            }
+
+        except Exception as e:
+            logger.error(f"Template loading error: {e}")
+            return self._get_fallback_template(template_id)
+
+    @tool
+    def _suggest_field_values_tool(
+        self, section: str, field: str, context: Optional[Dict[str, Any]] = None
+    ) -> List[str]:
+        """
+        Suggests appropriate values for a specific field based on context.
+        
+        Args:
+            section: ODCS section name
+            field: Field name within the section
+            context: Optional context information
+            
+        Returns:
+            List of suggested values
+        """
+        try:
+            # Generate context-aware suggestions
+            suggestions = self._generate_field_suggestions(section, field, context or {})
+            return suggestions
+
+        except Exception as e:
+            logger.error(f"Field suggestion error: {e}")
+            return [f"Error generating suggestions: {e}"]
+
+    @tool
+    def _analyze_section_tool(self, section_data: Dict[str, Any], section_name: str) -> Dict[str, Any]:
+        """
+        Analyzes a completed section for improvements and best practices.
+        
+        Args:
+            section_data: Section data to analyze
+            section_name: Name of the ODCS section
+            
+        Returns:
+            Dictionary with analysis results and recommendations
+        """
+        try:
+            analysis = {
+                "completeness_score": self._calculate_completeness_score(section_data, section_name),
+                "recommendations": self._generate_section_recommendations(section_data, section_name),
+                "best_practices": self._get_section_best_practices(section_name),
+                "potential_issues": self._identify_potential_issues(section_data, section_name),
+            }
+            
+            return analysis
+
+        except Exception as e:
+            logger.error(f"Section analysis error: {e}")
+            return {
+                "error": str(e),
+                "recommendations": ["Unable to analyze section at this time"]
+            }
+
+    def process_user_input(
+        self, user_input: str, context: Optional[Dict[str, Any]] = None
+    ) -> AgentResponse:
+        """
+        Process user input with enhanced UX and intelligent context management.
+
+        Args:
+            user_input: User's input message
+            context: Optional context information
+
+        Returns:
+            AgentResponse with message, suggestions, and next steps
+        """
+        try:
+            # Update conversation context with enhanced tracking
+            self._update_enhanced_context(context or {})
+            
+            # Analyze user intent for better response routing
+            user_intent = self._analyze_user_intent(user_input)
+            
+            # Add to conversation history with intent tracking
+            self.conversation_history.append({
+                "role": "user",
+                "content": user_input,
+                "timestamp": self._get_timestamp(),
+                "context": context,
+                "intent": user_intent,
+            })
+
+            # Prepare enhanced context for agent
+            agent_context = self._prepare_enhanced_agent_context(context, user_intent)
+            
+            # Route to specialized handlers for better responses
+            if user_intent in ['validation_request', 'error_help', 'field_help']:
+                response = self._handle_specialized_request(user_input, user_intent, agent_context)
+            else:
+                # Process with Strands Agent for general conversation
+                response = self.agent.process(user_input, context=agent_context)
+
+            # Parse agent response with enhanced UX
+            agent_response = self._parse_agent_response(response)
+
+            # Add to conversation history with response metadata
+            self.conversation_history.append({
+                "role": "assistant",
+                "content": agent_response.message,
+                "timestamp": self._get_timestamp(),
+                "suggestions": agent_response.suggestions,
+                "intent_handled": user_intent,
+            })
+
+            return agent_response
+
+        except Exception as e:
+            logger.error(f"Error processing user input: {e}")
+            return self._get_empathetic_fallback_response(str(e))
+
+    def _update_enhanced_context(self, context: Dict[str, Any]) -> None:
+        """Update internal context state with enhanced tracking."""
+        if "current_section" in context:
+            self.current_section = context["current_section"]
+        
+        if "datacontract" in context:
+            self.current_datacontract.update(context["datacontract"])
+        
+        # Track user experience level for personalized responses
+        if "experience_level" in context:
+            self._current_experience_level = context["experience_level"]
+        
+        # Track user progress for intelligent suggestions
+        if "completed_sections" in context:
+            self._completed_sections = context["completed_sections"]
+
+    def _analyze_user_intent(self, user_input: str) -> str:
+        """Analyze user input to determine intent for better response routing."""
+        user_input_lower = user_input.lower()
+        
+        # Validation and error-related intents
+        if any(word in user_input_lower for word in ['validate', 'check', 'error', 'wrong', 'invalid']):
+            return 'validation_request'
+        
+        # Help and explanation intents
+        if any(word in user_input_lower for word in ['help', 'explain', 'what is', 'how do', 'what does']):
+            return 'field_help'
+        
+        # Example and template intents
+        if any(word in user_input_lower for word in ['example', 'template', 'sample', 'show me']):
+            return 'example_request'
+        
+        # Suggestion and recommendation intents
+        if any(word in user_input_lower for word in ['suggest', 'recommend', 'best practice', 'should i']):
+            return 'suggestion_request'
+        
+        # Progress and next steps intents
+        if any(word in user_input_lower for word in ['next', 'what now', 'done', 'finished', 'complete']):
+            return 'progress_inquiry'
+        
+        # General conversation
+        return 'general_conversation'
+
+    def _prepare_enhanced_agent_context(self, context: Optional[Dict[str, Any]], user_intent: str) -> Dict[str, Any]:
+        """Prepare enhanced context for the agent with intent-aware information."""
+        agent_context = {
+            "current_section": self.current_section,
+            "datacontract": self.current_datacontract,
+            "conversation_history": self.conversation_history[-5:],  # Last 5 messages
+            "user_intent": user_intent,
+            "experience_level": getattr(self, '_current_experience_level', 'intermediate'),
+            "completed_sections": getattr(self, '_completed_sections', []),
+        }
+        
+        if context:
+            agent_context.update(context)
+        
+        # Add intent-specific context
+        if user_intent == 'validation_request' and self.current_section:
+            agent_context["validation_focus"] = self.current_section
+        elif user_intent == 'example_request':
+            agent_context["example_needed"] = True
+        elif user_intent == 'progress_inquiry':
+            agent_context["progress_summary"] = self._get_progress_summary()
+        
+        return agent_context
+
+    def _handle_specialized_request(self, user_input: str, intent: str, context: Dict[str, Any]) -> str:
+        """Handle specialized requests with targeted responses."""
+        try:
+            if intent == 'validation_request':
+                return self._handle_validation_request_specialized(context)
+            elif intent == 'field_help':
+                return self._handle_field_help_specialized(user_input, context)
+            elif intent == 'error_help':
+                return self._handle_error_help_specialized(user_input, context)
+            else:
+                # Fall back to general agent processing
+                return self.agent.process(user_input, context=context)
+        except Exception as e:
+            logger.error(f"Error in specialized request handling: {e}")
+            return f"I understand you need help with {intent.replace('_', ' ')}, but I'm having trouble processing that right now. Can you try rephrasing your request?"
+
+    def _handle_validation_request_specialized(self, context: Dict[str, Any]) -> str:
+        """Handle validation requests with detailed, user-friendly feedback."""
+        if not self.current_section or not context.get('section_data'):
+            return "I'd be happy to validate your work! Which section would you like me to check? Please make sure you have some data entered first."
+        
+        try:
+            # Perform validation using existing tools
+            section_data = context.get('section_data', {})
+            validation_result = self._validate_datacontract_tool({self.current_section: section_data})
+            
+            if validation_result.get('is_valid'):
+                return f"🎉 Excellent! Your {self.current_section.replace('_', ' ').title()} section looks great and follows all ODCS requirements. You're ready to move on to the next section!"
+            else:
+                errors = validation_result.get('errors', [])
+                error_details = []
+                for error in errors[:3]:  # Limit to top 3 errors
+                    field = error.get('field', 'Unknown field')
+                    message = error.get('message', 'Unknown error')
+                    error_details.append(f"• **{field}**: {message}")
+                
+                error_text = "\n".join(error_details)
+                return f"🔍 I found a few things we can improve in your {self.current_section.replace('_', ' ').title()} section:\n\n{error_text}\n\n💡 Don't worry - these are easy to fix! Would you like me to help you address each one?"
+        
+        except Exception as e:
+            return f"I'm having trouble validating your section right now. Can you tell me which specific field you're concerned about? I can provide guidance on that."
+
+    def _handle_field_help_specialized(self, user_input: str, context: Dict[str, Any]) -> str:
+        """Handle field help requests with contextual, experience-appropriate explanations."""
+        # Extract field name from user input
+        field_keywords = ['id', 'version', 'owner', 'contact', 'scheduler', 'frequency', 'source', 'target', 'type', 'mode']
+        mentioned_field = None
+        
+        for keyword in field_keywords:
+            if keyword in user_input.lower():
+                mentioned_field = keyword
+                break
+        
+        if mentioned_field and self.current_section:
+            help_text = self.get_contextual_help(self.current_section, mentioned_field)
+            experience_level = context.get('experience_level', 'intermediate')
+            
+            if experience_level == 'beginner':
+                return f"📚 **Understanding the {mentioned_field.title()} field:**\n\n{help_text}\n\n🤝 Need more details or have questions about this? Just ask!"
+            else:
+                return f"ℹ️ **{mentioned_field.title()} field guidance:**\n\n{help_text}"
+        
+        return "I'd love to help explain any field! Which specific field are you curious about? You can ask things like 'What is the version field?' or 'How do I set the scheduler?'"
+
+    def _get_progress_summary(self) -> Dict[str, Any]:
+        """Get a summary of current progress for context."""
+        total_sections = 4  # metadata, scheduling, technical_ingestion, functional_ingestion
+        completed = len([k for k in self.current_datacontract.keys() if k in ['metadata', 'scheduling', 'technical_ingestion', 'functional_ingestion']])
+        
+        return {
+            "completed_sections": completed,
+            "total_sections": total_sections,
+            "progress_percentage": (completed / total_sections) * 100,
+            "current_section": self.current_section,
+            "sections_remaining": total_sections - completed
+        }
+
+    def validate_section(self, section: ODCSSection, section_data: Dict[str, Any]) -> ValidationResult:
+        """
+        Validate a specific ODCS section.
+
+        Args:
+            section: ODCS section type
+            section_data: Section data to validate
+
+        Returns:
+            ValidationResult with validation status and errors
+        """
+        try:
+            if not self.validator:
+                return ValidationResult(
+                    is_valid=False,
+                    errors=[ValidationError(field="general", message="Validator not available")],
+                )
+
+            # Validate based on section type
+            if section == ODCSSection.METADATA:
+                from ..models.validators import ContractMetadataValidator
+                ContractMetadataValidator(**section_data)
+            elif section == ODCSSection.SCHEDULING:
+                from ..models.validators import SchedulingValidator
+                SchedulingValidator(**section_data)
+            elif section == ODCSSection.TECHNICAL_INGESTION:
+                from ..models.validators import TechnicalIngestionValidator
+                TechnicalIngestionValidator(**section_data)
+            elif section == ODCSSection.FUNCTIONAL_INGESTION:
+                from ..models.validators import FunctionalIngestionValidator
+                FunctionalIngestionValidator(**section_data)
+
+            return ValidationResult(is_valid=True, errors=[], warnings=[])
+
+        except Exception as e:
+            logger.error(f"Section validation error: {e}")
+            return ValidationResult(
+                is_valid=False,
+                errors=[ValidationError(field="general", message=str(e))],
+            )
+
+    def get_contextual_help(self, section: str, field: str) -> str:
+        """
+        Get contextual help for a specific field.
+
+        Args:
+            section: ODCS section name
+            field: Field name
+
+        Returns:
+            Help text for the field
+        """
+        try:
+            # Use RAG system if available
+            if self.rag_system:
+                query = f"{section} {field} field description examples"
+                results = self.rag_system.search(query, section=section)
+                if results:
+                    return results[0].content
+
+            # Fallback to static help
+            return self._get_static_field_help(section, field)
+
+        except Exception as e:
+            logger.error(f"Error getting contextual help: {e}")
+            return f"Help not available for {field} in {section}"
+
+    def _update_context(self, context: Dict[str, Any]) -> None:
+        """Update internal context state."""
+        if "current_section" in context:
+            self.current_section = context["current_section"]
+        
+        if "datacontract" in context:
+            self.current_datacontract.update(context["datacontract"])
+
+    def _parse_agent_response(self, response: Any) -> AgentResponse:
+        """Parse Strands Agent response into AgentResponse model with enhanced UX."""
+        try:
+            # Extract message from response
+            message = str(response) if response else "I'm here to help! What would you like to work on?"
+            
+            # Enhance message with context-aware improvements
+            message = self._enhance_response_message(message)
+            
+            # Generate intelligent suggestions based on current context
+            suggestions = self._generate_intelligent_suggestions()
+            
+            # Generate contextual next steps
+            next_steps = self._generate_contextual_next_steps()
+
+            return AgentResponse(
+                message=message,
+                suggestions=suggestions,
+                next_steps=next_steps,
+            )
+
+        except Exception as e:
+            logger.error(f"Error parsing agent response: {e}")
+            return self._get_empathetic_fallback_response(str(e))
+
+    def _enhance_response_message(self, message: str) -> str:
+        """Enhance the agent response message with better UX."""
+        # Add context-aware enhancements
+        if self.current_section:
+            section_name = self.current_section.replace('_', ' ').title()
+            if "validation" in message.lower() and "error" in message.lower():
+                message = f"🔍 **{section_name} Section Feedback**\n\n{message}\n\n💡 Don't worry - validation errors are normal and help ensure your DataContract is production-ready!"
+            elif "complete" in message.lower() or "valid" in message.lower():
+                message = f"🎉 **Great progress on {section_name}!**\n\n{message}"
+        
+        # Add encouraging language for beginners
+        experience_level = getattr(self, '_current_experience_level', None)
+        if experience_level == 'beginner':
+            if "error" in message.lower():
+                message += "\n\n🤝 Remember, I'm here to help you through any challenges. Feel free to ask questions!"
+        
+        return message
+
+    def _generate_intelligent_suggestions(self) -> List[str]:
+        """Generate intelligent suggestions based on current context and user behavior."""
+        suggestions = []
+        
+        # Context-aware suggestions based on current section
+        if self.current_section:
+            section_suggestions = self._get_section_specific_suggestions(self.current_section)
+            suggestions.extend(section_suggestions)
+        
+        # Progress-based suggestions
+        completed_sections = len([k for k in self.current_datacontract.keys() if k != 'metadata'])
+        if completed_sections == 0:
+            suggestions.append("🚀 Start with the Metadata section to define your contract basics")
+        elif completed_sections == 1:
+            suggestions.append("⏰ Configure Scheduling to define when your data pipeline runs")
+        elif completed_sections == 2:
+            suggestions.append("🔌 Set up Technical Ingestion to connect to your data sources")
+        
+        # Experience-level appropriate suggestions
+        experience_level = getattr(self, '_current_experience_level', 'intermediate')
+        if experience_level == 'beginner':
+            suggestions.extend([
+                "💡 Ask me to explain any field you're unsure about",
+                "📋 Use 'show example' to see sample configurations",
+                "✅ Validate your work frequently to catch issues early"
+            ])
+        elif experience_level == 'advanced':
+            suggestions.extend([
+                "🔧 Review advanced configuration options for optimization",
+                "📊 Consider data quality rules and monitoring setup",
+                "🏗️ Explore custom transformation patterns"
+            ])
+        
+        # Conversation history-based suggestions
+        recent_topics = self._analyze_recent_conversation_topics()
+        if "error" in recent_topics:
+            suggestions.append("🛠️ Need help fixing validation errors? I can walk you through each one")
+        if "template" in recent_topics:
+            suggestions.append("📝 Want to customize the template for your specific use case?")
+        
+        return suggestions[:4]  # Limit to top 4 most relevant
+
+    def _generate_contextual_next_steps(self) -> List[str]:
+        """Generate contextual next steps based on current progress and user behavior."""
+        steps = []
+        
+        # Analyze current progress
+        sections_completed = set(self.current_datacontract.keys())
+        required_sections = {'metadata', 'scheduling', 'technical_ingestion', 'functional_ingestion'}
+        remaining_sections = required_sections - sections_completed
+        
+        if not self.current_datacontract:
+            steps.extend([
+                "🏁 Start by creating your contract metadata (ID, version, owner)",
+                "📚 Browse available templates to speed up configuration",
+                "❓ Ask me any questions about ODCS concepts"
+            ])
+        elif 'metadata' in sections_completed and len(remaining_sections) > 0:
+            next_section = list(remaining_sections)[0].replace('_', ' ').title()
+            steps.extend([
+                f"➡️ Continue with {next_section} configuration",
+                "🔍 Validate your current progress",
+                "💾 Save your work and test the configuration"
+            ])
+        elif len(remaining_sections) == 0:
+            steps.extend([
+                "🎯 Review and validate your complete DataContract",
+                "🚀 Test your configuration in a development environment",
+                "📤 Export your DataContract for deployment"
+            ])
+        else:
+            steps.extend([
+                "✨ Complete the current section you're working on",
+                "🔄 Review and refine your existing configurations",
+                "📋 Check out best practices for your use case"
+            ])
+        
+        return steps[:3]  # Limit to top 3 most actionable steps
+
+    def _get_section_specific_suggestions(self, section: str) -> List[str]:
+        """Get suggestions specific to the current section."""
+        section_suggestions = {
+            'metadata': [
+                "📝 Use descriptive IDs that reflect your data product purpose",
+                "🏷️ Add meaningful tags for better discoverability",
+                "👥 Ensure contact information is actively monitored"
+            ],
+            'scheduling': [
+                "⏰ Consider your data freshness requirements when setting frequency",
+                "🔄 Add retry logic for production resilience",
+                "⚡ Set appropriate timeouts to prevent hanging jobs"
+            ],
+            'technical_ingestion': [
+                "🔐 Use secure connection methods and credential management",
+                "📊 Test connectivity before finalizing configuration",
+                "🏗️ Consider connection pooling for high-volume sources"
+            ],
+            'functional_ingestion': [
+                "🎯 Choose incremental mode when possible for efficiency",
+                "🔄 Plan your transformation logic carefully",
+                "🛡️ Consider anonymization for sensitive data"
+            ]
+        }
+        
+        return section_suggestions.get(section, [])
+
+    def _analyze_recent_conversation_topics(self) -> List[str]:
+        """Analyze recent conversation to identify key topics."""
+        topics = []
+        recent_messages = self.conversation_history[-5:]  # Last 5 messages
+        
+        for message in recent_messages:
+            content = message.get('content', '').lower()
+            if 'error' in content or 'invalid' in content:
+                topics.append('error')
+            if 'template' in content:
+                topics.append('template')
+            if 'example' in content:
+                topics.append('example')
+            if 'help' in content:
+                topics.append('help')
+        
+        return topics
+
+    def _get_empathetic_fallback_response(self, error_message: str) -> AgentResponse:
+        """Generate empathetic fallback response when agent processing fails."""
+        return AgentResponse(
+            message=f"🤔 I'm experiencing some technical difficulties right now, but I'm still here to help you! "
+                   f"While I work through this issue, I can still provide guidance on ODCS concepts and best practices.\n\n"
+                   f"**What I can still help with:**\n"
+                   f"• Explaining ODCS sections and fields\n"
+                   f"• Providing examples and templates\n"
+                   f"• Answering questions about data contracts\n"
+                   f"• Validating your configurations manually\n\n"
+                   f"What would you like to work on?",
+            suggestions=[
+                "🔄 Try rephrasing your question in a different way",
+                "📚 Ask me to explain a specific ODCS concept",
+                "📋 Request an example for the section you're working on",
+                "✅ Let me help validate your current configuration manually"
+            ],
+            next_steps=[
+                "Continue building your DataContract step by step",
+                "Focus on completing one section at a time",
+                "Ask specific questions about fields you're unsure about"
+            ],
+        )
+
+    def _get_fallback_response(self, error_message: str) -> AgentResponse:
+        """Generate fallback response when agent processing fails."""
+        return AgentResponse(
+            message=f"I'm experiencing technical difficulties: {error_message}. "
+                   "I can still help you with basic ODCS guidance.",
+            suggestions=[
+                "Try rephrasing your question",
+                "Check the ODCS documentation",
+                "Use a template to get started",
+            ],
+            next_steps=[
+                "Continue with manual configuration",
+                "Validate your current progress",
+            ],
+        )
+
+    def _generate_validation_suggestions(self, result: ValidationResult) -> List[str]:
+        """Generate suggestions based on validation results."""
+        suggestions = []
+        
+        for error in result.errors:
+            if "email" in error.field.lower():
+                suggestions.append("Use a valid email format (user@domain.com)")
+            elif "version" in error.field.lower():
+                suggestions.append("Use semantic versioning format (1.0.0)")
+            elif "required" in error.message.lower():
+                suggestions.append(f"The {error.field} field is required")
+            else:
+                suggestions.append(f"Check the {error.field} field format")
+        
+        return suggestions
+
+    def _get_fallback_documentation(self, query: str, section: Optional[str]) -> List[Dict[str, Any]]:
+        """Provide fallback documentation when RAG system is unavailable."""
+        # Basic ODCS documentation snippets
+        docs = {
+            "metadata": "Contract metadata includes api_version, kind, id, version, status, owner, and contact fields.",
+            "scheduling": "Scheduling configuration defines when and how the data contract executes.",
+            "technical_ingestion": "Technical ingestion specifies source and target connection parameters.",
+            "functional_ingestion": "Functional ingestion defines data transformation and processing logic.",
+        }
+        
+        relevant_doc = docs.get(section, "General ODCS documentation")
+        
+        return [{
+            "content": relevant_doc,
+            "relevance_score": 0.8,
+            "source": "fallback_documentation",
+            "section": section,
+        }]
+
+    def _get_fallback_template(self, template_id: str) -> Dict[str, Any]:
+        """Provide fallback template when template system is unavailable."""
+        return {
+            "id": template_id,
+            "name": "Basic Template",
+            "description": "Basic ODCS DataContract template",
+            "category": "general",
+            "industry": None,
+            "use_case": "general",
+            "template_data": {
+                "metadata": {
+                    "api_version": "1.0.0",
+                    "kind": "DataContract",
+                    "id": "example-contract",
+                    "version": "1.0.0",
+                    "status": "draft",
+                    "owner": "data-team",
+                    "contact": "data-team@company.com"
+                }
+            },
+            "created_by": "system",
+            "created_at": self._get_timestamp(),
+        }
+
+    def _generate_field_suggestions(
+        self, section: str, field: str, context: Dict[str, Any]
+    ) -> List[str]:
+        """Generate field value suggestions based on context."""
+        suggestions_map = {
+            ("metadata", "api_version"): ["1.0.0", "2.0.0", "1.1.0"],
+            ("metadata", "kind"): ["DataContract"],
+            ("metadata", "status"): ["draft", "active", "deprecated"],
+            ("scheduling", "scheduler"): ["airflow", "databricks", "aws-step-functions"],
+            ("technical_ingestion", "type"): ["sql-server", "postgresql", "s3"],
+            ("functional_ingestion", "type"): ["snapshot", "accumulation", "consolidation"],
+            ("functional_ingestion", "mode"): ["full", "incremental"],
+        }
+        
+        return suggestions_map.get((section, field), [f"Enter {field} value"])
+
+    def _calculate_completeness_score(self, section_data: Dict[str, Any], section_name: str) -> float:
+        """Calculate completeness score for a section."""
+        # Simple completeness calculation based on required fields
+        required_fields = {
+            "metadata": ["api_version", "kind", "id", "version", "status", "owner", "contact"],
+            "scheduling": ["scheduler", "schedule"],
+            "technical_ingestion": ["environment", "source", "target"],
+            "functional_ingestion": ["environment", "ingestion", "source", "target"],
+        }
+        
+        required = required_fields.get(section_name, [])
+        if not required:
+            return 1.0
+        
+        present = sum(1 for field in required if field in section_data and section_data[field])
+        return present / len(required)
+
+    def _generate_section_recommendations(
+        self, section_data: Dict[str, Any], section_name: str
+    ) -> List[str]:
+        """Generate recommendations for improving a section."""
+        recommendations = []
+        
+        if section_name == "metadata":
+            if not section_data.get("description"):
+                recommendations.append("Add a description to explain the contract purpose")
+            if not section_data.get("tags"):
+                recommendations.append("Add tags for better categorization")
+        
+        elif section_name == "scheduling":
+            if not section_data.get("timeout"):
+                recommendations.append("Consider setting a timeout for job execution")
+        
+        return recommendations
+
+    def _get_section_best_practices(self, section_name: str) -> List[str]:
+        """Get best practices for a specific section."""
+        practices = {
+            "metadata": [
+                "Use semantic versioning for api_version and version",
+                "Include descriptive tags for categorization",
+                "Ensure contact email is monitored",
+            ],
+            "scheduling": [
+                "Set appropriate timeouts to prevent hanging jobs",
+                "Define clear dependencies between tasks",
+                "Use execution windows for resource optimization",
+            ],
+            "technical_ingestion": [
+                "Use connection pooling for database sources",
+                "Implement retry logic for transient failures",
+                "Encrypt sensitive connection parameters",
+            ],
+            "functional_ingestion": [
+                "Choose appropriate ingestion type for your use case",
+                "Use incremental mode when possible for efficiency",
+                "Configure anonymization for sensitive data",
+            ],
+        }
+        
+        return practices.get(section_name, [])
+
+    def _identify_potential_issues(
+        self, section_data: Dict[str, Any], section_name: str
+    ) -> List[str]:
+        """Identify potential issues in section configuration."""
+        issues = []
+        
+        if section_name == "functional_ingestion":
+            ingestion = section_data.get("ingestion", {})
+            if ingestion.get("type") == "snapshot" and ingestion.get("mode") == "incremental":
+                issues.append("Snapshot ingestion with incremental mode may cause data inconsistency")
+        
+        return issues
+
+    def _generate_contextual_suggestions(self) -> List[str]:
+        """Generate suggestions based on current context."""
+        suggestions = []
+        
+        if self.current_section:
+            suggestions.append(f"Complete the {self.current_section} section")
+            suggestions.append("Validate your current configuration")
+        
+        suggestions.extend([
+            "Use templates to speed up configuration",
+            "Ask for help with specific fields",
+            "Review best practices for your use case",
+        ])
+        
+        return suggestions
+
+    def _generate_next_steps(self) -> List[str]:
+        """Generate next steps based on current progress."""
+        steps = []
+        
+        if not self.current_datacontract:
+            steps.append("Start with contract metadata")
+        elif "metadata" in self.current_datacontract and "scheduling" not in self.current_datacontract:
+            steps.append("Configure scheduling parameters")
+        elif "scheduling" in self.current_datacontract and "technical_ingestion" not in self.current_datacontract:
+            steps.append("Set up technical ingestion")
+        elif "technical_ingestion" in self.current_datacontract and "functional_ingestion" not in self.current_datacontract:
+            steps.append("Configure functional ingestion")
+        else:
+            steps.append("Review and validate complete contract")
+        
+        return steps
+
+    def _get_static_field_help(self, section: str, field: str) -> str:
+        """Get static help text for fields when RAG is unavailable."""
+        help_text = {
+            ("metadata", "api_version"): "The version of the ODCS specification (e.g., 1.0.0)",
+            ("metadata", "kind"): "The type of contract, must be 'DataContract'",
+            ("metadata", "id"): "Unique identifier for this contract",
+            ("metadata", "version"): "Version of this specific contract (e.g., 1.0.0)",
+            ("metadata", "status"): "Contract status: draft, active, or deprecated",
+            ("metadata", "owner"): "Team or individual responsible for this contract",
+            ("metadata", "contact"): "Email address for contract support",
+            ("scheduling", "scheduler"): "Orchestration tool (e.g., airflow, databricks)",
+            ("scheduling", "schedule"): "Execution schedule configuration",
+        }
+        
+        return help_text.get((section, field), f"Help for {field} in {section} section")
+
+    def _get_timestamp(self) -> str:
+        """Get current timestamp as ISO string."""
+        from datetime import datetime
+        return datetime.now().isoformat()
