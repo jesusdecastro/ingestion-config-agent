@@ -271,60 +271,57 @@ class AgentFactory:
 
     @staticmethod
     def _create_template_system(config: Config) -> Optional[Any]:
-        """
-        Create template system instance.
+        """Create template system instance.
 
-        Args:
-            config: Configuration object
-
-        Returns:
-            Template system instance or None if creation fails
+        :param config: Configuration object
+        :returns: Template system instance or None if creation fails
         """
         try:
             from ..templates.manager import TemplateManager
             from ..templates.analyzer import PydanticModelAnalyzer
             from ..templates.generator import TemplateGenerator
             from ..templates.documentation_generator import DocumentationGenerator
-            from ..templates.odcs_documentation_generator import ODCSDocumentationGenerator
+            from ..templates.odcs_documentation_generator import (
+                ODCSDocumentationGenerator
+            )
             from ..templates.model_example_generator import ModelExampleFactory
             from ..storage.template_storage import LocalTemplateStorage
             from ..storage.local import LocalFileStorage
             from pathlib import Path
-            
+
             # Create base file storage
             templates_path = Path(config.templates_dir)
-            file_storage = LocalFileStorage(base_path=str(templates_path.parent))
-            
+            file_storage = LocalFileStorage(str(templates_path.parent))
+
             # Create storage for templates
             storage = LocalTemplateStorage(
-                file_storage=file_storage,
-                templates_dir=templates_path.name
+                file_storage=file_storage, templates_dir=templates_path.name
             )
-            
+
             # Create template manager (only needs storage)
             template_manager = TemplateManager(storage=storage)
-            
+
             # Create additional components separately
             analyzer = PydanticModelAnalyzer()
             template_generator = TemplateGenerator(analyzer)
             doc_generator = DocumentationGenerator(analyzer)
             odcs_doc_generator = ODCSDocumentationGenerator()
             example_factory = ModelExampleFactory()
-            
+
             # Create template system with all components
             template_system = {
-                'manager': template_manager,
-                'analyzer': analyzer,
-                'template_generator': template_generator,
-                'doc_generator': doc_generator,
-                'odcs_doc_generator': odcs_doc_generator,
-                'example_factory': example_factory,
-                'storage': storage
+                "manager": template_manager,
+                "analyzer": analyzer,
+                "template_generator": template_generator,
+                "doc_generator": doc_generator,
+                "odcs_doc_generator": odcs_doc_generator,
+                "example_factory": example_factory,
+                "storage": storage,
             }
-            
+
             logger.info("Template system created successfully with all components")
             return template_system
-            
+
         except Exception as e:
             logger.error(f"Template system creation failed: {e}")
             return None
