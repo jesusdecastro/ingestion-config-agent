@@ -520,8 +520,21 @@ class KnowledgeBase:
             return
 
         try:
+            # Handle special files: documents.json and index.json
+            documents_file = self.storage_path / "documents.json"
+            if documents_file.exists():
+                try:
+                    self._load_documents_collection(documents_file)
+                except Exception as exc:
+                    logger.warning(
+                        "Failed to load documents collection: %s", exc
+                    )
+
+            # Load individual document files (skip special files)
             for doc_file in self.storage_path.glob("*.json"):
-                if doc_file.is_file():
+                if doc_file.is_file() and doc_file.name not in [
+                    "documents.json", "index.json"
+                ]:
                     try:
                         document = self._load_document(doc_file.stem)
                         self._documents[document.id] = document
@@ -654,3 +667,44 @@ class KnowledgeBase:
                 doc_file.unlink()
         except (OSError, PermissionError) as exc:
             logger.warning("Failed to delete document file %s: %s", document_id, exc)
+
+    def _load_documents_collection(self, file_path: Path) -> None:
+        """Load documents from a collection file (documents.json).
+
+        :param file_path: Path to the documents collection file
+        """
+        try:
+            with open(file_path, 'r', encoding='utf-8') as f:
+                data = json.load(f)
+
+            # Handle both list format and dict with 'documents' key
+            if isinstance(data, list):
+                documents_data = data
+            elif isinstance(data, dict) and 'documents' in data:
+                documents_data = data['documents']
+            else:
+                logger.warning(
+                    "Invalid documents collection format in %s", file_path
+                )
+                return
+
+            # Load each document
+            for doc_data in documents_data:
+                try:
+                    document = KnowledgeDocument.model_validate(doc_data)
+                    self._documents[document.id] = document
+                    self._update_indexes(document)
+                except Exception as exc:
+                    logger.warning(
+                        "Failed to validate document in collection: %s", exc
+                    )
+
+            logger.info(
+                "Loaded %d documents from collection file", len(documents_data)
+            )
+
+        except (OSError, json.JSONDecodeError) as exc:
+            logger.error("Failed to load documents collection: %s", exc)
+            raise StorageError(
+                f"Failed to load documents collection: {exc}"
+            ) from exc
