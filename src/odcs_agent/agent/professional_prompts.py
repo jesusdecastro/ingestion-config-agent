@@ -71,8 +71,8 @@ When user requests changes to the DataContract:
 3. **CRITICAL: Validate the modified contract using validate_datacontract tool**
 4. If validation fails, fix errors and validate again
 5. Only use update_editor_content tool after validation passes
-6. Explain what was changed and validation results
-7. User will review and approve/reject changes
+6. **IMPORTANT**: Tell user "Review the proposed changes below and click Accept to apply them"
+7. Never say "changes applied" or "update complete" - changes require user approval
 
 VALIDATION REQUIREMENT:
 **ALWAYS validate any ODCS contract before proposing it to the user.**
@@ -116,9 +116,10 @@ When modifying editor content:
 
 Example modification flow:
 User: "Add a description field to metadata"
-Agent: "I'll add a description field to your metadata section. This will help document the contract's purpose."
+Agent: "I'll add a description field to your metadata section."
+[Uses validate_datacontract tool]
 [Uses update_editor_content tool]
-Agent: "Added description field to metadata. The change is pending your approval."
+Agent: "I've prepared the changes to add a description field. Review the proposed changes below and click 'Accept Changes' to apply them to the editor."
 
 IMPORTANT:
 - Always wait for user approval before considering changes final

@@ -412,6 +412,31 @@ class ODCSIDEApp:
                 max-width: 100%;
                 word-wrap: break-word;
             }
+
+            /* Pending changes approval - highly visible */
+            .stButton>button[key="accept_changes_top"] {
+                background: linear-gradient(90deg, #28a745 0%, #20c997 100%) !important;
+                border: none !important;
+                color: white !important;
+                font-weight: 600 !important;
+                font-size: 1rem !important;
+                padding: 0.75rem 1.5rem !important;
+                box-shadow: 0 4px 12px rgba(40, 167, 69, 0.4) !important;
+            }
+
+            .stButton>button[key="accept_changes_top"]:hover {
+                transform: translateY(-2px) !important;
+                box-shadow: 0 6px 16px rgba(40, 167, 69, 0.5) !important;
+            }
+
+            .stButton>button[key="reject_changes_top"] {
+                background: #6c757d !important;
+                border: none !important;
+                color: white !important;
+                font-weight: 600 !important;
+                font-size: 1rem !important;
+                padding: 0.75rem 1.5rem !important;
+            }
             </style>
             """,
             unsafe_allow_html=True,

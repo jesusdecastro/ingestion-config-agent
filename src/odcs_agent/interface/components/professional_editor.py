@@ -125,20 +125,7 @@ def render_professional_ide(
         _render_editor_section(session_data)
     
     with chat_col:
-        # Add visible container for chat
-        st.markdown(
-            """
-            <div style="
-                background: white;
-                border: 2px solid #EC0000;
-                border-radius: 8px;
-                padding: 0.5rem;
-                min-height: 700px;
-            ">
-            </div>
-            """,
-            unsafe_allow_html=True
-        )
+        # Render chat directly without extra container
         render_native_chat(session_data, agent, agent_status)
     
     return None

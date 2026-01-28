@@ -527,46 +527,77 @@ def _render_pending_changes_approval(
     original_content: str
 ) -> None:
     """
-    Render approval UI for pending editor changes.
+    Render prominent approval UI for pending editor changes.
 
     :param session_data: Session data dictionary
     :param new_content: Proposed new content
     :param reason: Reason for the change
     :param original_content: Original content before changes
     """
-    st.markdown("---")
-    st.markdown("### Pending Changes")
+    # Prominent header with Santander branding
+    st.markdown(
+        """
+        <div style="
+            background: linear-gradient(90deg, #EC0000 0%, #C00000 100%);
+            color: white;
+            padding: 1rem 1.5rem;
+            border-radius: 8px;
+            margin: 1rem 0;
+            font-weight: 600;
+            font-size: 1.1rem;
+            text-align: center;
+            box-shadow: 0 4px 12px rgba(236, 0, 0, 0.3);
+        ">
+            📝 Editor Changes Ready for Review
+        </div>
+        """,
+        unsafe_allow_html=True
+    )
 
-    # Show reason
-    st.info(f"**Reason**: {reason}")
+    # Show reason with emphasis
+    st.info(f"**Changes**: {reason}")
+
+    # Prominent action buttons at top
+    col1, col2 = st.columns(2)
+
+    with col1:
+        if st.button(
+            "✅ Accept Changes",
+            type="primary",
+            use_container_width=True,
+            key="accept_changes_top"
+        ):
+            session_data["content"] = new_content
+            session_data["has_unsaved_changes"] = True
+            st.success("Changes applied to editor!")
+            st.rerun()
+
+    with col2:
+        if st.button(
+            "❌ Reject Changes",
+            use_container_width=True,
+            key="reject_changes_top"
+        ):
+            st.warning("Changes rejected. Editor unchanged.")
+            st.rerun()
 
     # Show diff preview
-    with st.expander("Preview Changes", expanded=True):
+    with st.expander("📋 Preview Changes", expanded=False):
         col1, col2 = st.columns(2)
 
         with col1:
             st.markdown("**Current Content**")
-            st.code(original_content[:500] + ("..." if len(original_content) > 500 else ""), language="yaml")
+            preview_len = min(len(original_content), 500)
+            st.code(
+                original_content[:preview_len] + ("..." if len(original_content) > preview_len else ""),
+                language="yaml"
+            )
 
         with col2:
             st.markdown("**Proposed Content**")
-            st.code(new_content[:500] + ("..." if len(new_content) > 500 else ""), language="yaml")
-
-    # Approval buttons
-    col1, col2, col3 = st.columns([1, 1, 2])
-
-    with col1:
-        if st.button("✅ Accept Changes", type="primary", use_container_width=True, key="accept_changes"):
-            session_data["content"] = new_content
-            session_data["has_unsaved_changes"] = True
-            st.success("Changes applied to editor")
-            st.rerun()
-
-    with col2:
-        if st.button("❌ Reject Changes", use_container_width=True, key="reject_changes"):
-            st.warning("Changes rejected. Editor content unchanged.")
-            st.rerun()
-
-    with col3:
-        st.caption("Review the proposed changes before accepting")
+            preview_len = min(len(new_content), 500)
+            st.code(
+                new_content[:preview_len] + ("..." if len(new_content) > preview_len else ""),
+                language="yaml"
+            )
 
