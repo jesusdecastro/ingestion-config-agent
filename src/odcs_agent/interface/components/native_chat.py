@@ -53,47 +53,41 @@ def render_native_chat(
     if "chat_history" not in session_data:
         session_data["chat_history"] = []
 
-    # VERY PROMINENT chat header with Santander branding
+    # Compact chat header
     st.markdown(
         """
         <div style="
             background: linear-gradient(90deg, #EC0000 0%, #C00000 100%);
             color: white;
-            padding: 1rem 1.5rem;
-            border-radius: 8px;
-            margin-bottom: 1rem;
-            font-weight: 700;
-            font-size: 1.3rem;
+            padding: 0.6rem 1rem;
+            border-radius: 6px;
+            margin-bottom: 0.5rem;
+            font-weight: 600;
+            font-size: 0.95rem;
             text-align: center;
-            box-shadow: 0 4px 12px rgba(236, 0, 0, 0.3);
         ">
-            💬 AI ASSISTANT CHAT
+            AI Assistant
         </div>
         """,
         unsafe_allow_html=True
     )
-    
+
     # Status indicator
     _render_status_indicator(agent_status)
 
-    # Chat messages container with VERY visible height
-    st.markdown("---")
-    st.markdown("**Messages:**")
-    
-    chat_container = st.container(height=500)
+    # Chat messages container with proper scrolling
+    chat_container = st.container(height=450)
 
     with chat_container:
-        # Render all messages using native st.chat_message
-        for message in session_data["chat_history"]:
-            _render_chat_message(message)
-
-        # Show empty state if no messages
-        if not session_data["chat_history"]:
+        # Render all messages
+        if session_data["chat_history"]:
+            for message in session_data["chat_history"]:
+                _render_chat_message(message)
+        else:
+            # Show empty state if no messages
             _render_empty_state(agent_status)
 
-    # Chat input at bottom - VERY VISIBLE
-    st.markdown("---")
-    st.markdown("**Type your message:**")
+    # Chat input at bottom (native Streamlit component, auto-pinned)
     _render_chat_input(session_data, agent, agent_status)
 
 
@@ -145,33 +139,34 @@ def _render_chat_message(message: Dict[str, Any]) -> None:
 
 
 def _render_empty_state(agent_status: str) -> None:
-    """Render prominent empty state when no messages exist."""
+    """Render clean empty state when no messages exist."""
     if agent_status == "ready":
         st.markdown(
             """
             <div style="
                 text-align: center;
-                padding: 3rem 1.5rem;
+                padding: 2rem 1rem;
                 background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
                 border-radius: 8px;
                 border: 2px dashed #EC0000;
-                margin: 2rem 0;
+                margin: 1rem 0;
             ">
-                <div style="font-size: 3rem; margin-bottom: 1rem;">💬</div>
-                <div style="font-size: 1.2rem; font-weight: 600; color: #EC0000; margin-bottom: 0.5rem;">
+                <div style="font-size: 1.1rem; font-weight: 600; color: #EC0000; margin-bottom: 0.75rem;">
                     Start a Conversation
                 </div>
-                <div style="color: #666; font-size: 0.95rem; line-height: 1.6;">
-                    Ask me anything about ODCS DataContracts.<br>
-                    I can help you create, validate, and improve your contracts.
+                <div style="color: #666; font-size: 0.9rem; line-height: 1.5; margin-bottom: 1rem;">
+                    Ask me about ODCS DataContracts.<br>
+                    I can help you create, validate, and improve contracts.
                 </div>
-                <div style="margin-top: 1.5rem; padding: 1rem; background: white; border-radius: 6px; text-align: left;">
-                    <div style="font-weight: 600; margin-bottom: 0.5rem; color: #333;">Try asking:</div>
-                    <div style="color: #666; font-size: 0.85rem; line-height: 1.8;">
+                <div style="padding: 0.75rem; background: white; border-radius: 6px; text-align: left;">
+                    <div style="font-weight: 600; margin-bottom: 0.5rem; color: #333; font-size: 0.85rem;">
+                        Try asking:
+                    </div>
+                    <div style="color: #666; font-size: 0.8rem; line-height: 1.6;">
                         • "Add a description field to metadata"<br>
                         • "Validate my current contract"<br>
-                        • "What fields are required in the info section?"<br>
-                        • "Show me an example of a data quality rule"
+                        • "What fields are required?"<br>
+                        • "Show me a quality rule example"
                     </div>
                 </div>
             </div>
@@ -179,12 +174,9 @@ def _render_empty_state(agent_status: str) -> None:
             unsafe_allow_html=True
         )
     elif agent_status == "initializing":
-        st.info("Connecting to AI Assistant...", icon="⏳")
+        st.info("Connecting to AI Assistant...")
     else:
-        st.warning(
-            "AI Assistant unavailable. The editor remains functional for manual editing.",
-            icon="⚠️"
-        )
+        st.warning("AI Assistant unavailable. Editor remains functional.")
 
 
 def _render_chat_controls(session_data: Dict[str, Any], agent_status: str) -> None:
