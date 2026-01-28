@@ -352,7 +352,7 @@ def _handle_chat_message(
     session_data: Dict[str, Any],
     agent: Any
 ) -> None:
-    """Handle chat message submission with editor modification support."""
+    """Handle chat message submission with streaming support."""
     if "chat_history" not in session_data:
         session_data["chat_history"] = []
     
@@ -363,7 +363,174 @@ def _handle_chat_message(
         "timestamp": datetime.now().isoformat()
     })
     
-    # Get AI response
+    # Create placeholder for streaming response
+    response_placeholder = st.empty()
+    thought_placeholder = st.empty()
+    
+    # Stream AI response
+    try:
+        if agent and hasattr(agent, 'process_user_input_stream'):
+            import asyncio
+            
+            # Get or create event loop
+            try:
+                loop = asyncio.get_event_loop()
+            except RuntimeError:
+                loop = asyncio.new_event_loop()
+                asyncio.set_event_loop(loop)
+            
+            # Run streaming
+            loop.run_until_complete(
+                _stream_agent_response(
+                    agent, message, session_data, 
+                    response_placeholder, thought_placeholder
+                )
+            )
+        else:
+            # Fallback to non-streaming
+            _handle_chat_message_fallback(
+                message, session_data, agent, response_placeholder
+            )
+    
+    except Exception as e:
+        logger.error("Chat error: %s", e)
+        session_data["chat_history"].append({
+            "role": "assistant",
+            "content": f"Error: {str(e)}",
+            "timestamp": datetime.now().isoformat()
+        })
+
+
+async def _stream_agent_response(
+    agent: Any,
+    message: str,
+    session_data: Dict[str, Any],
+    response_placeholder: Any,
+    thought_placeholder: Any
+) -> None:
+    """Stream agent response with thought process visualization."""
+    current_content = session_data.get("content", "")
+    context = {
+        "datacontract": current_content,
+        "current_section": session_data.get("current_section"),
+        "format": session_data.get("format", "yaml"),
+        "session_id": session_data.get("id")
+    }
+    
+    full_response = ""
+    thoughts = []
+    modified_content = None
+    modification_reason = None
+    
+    try:
+        async for event in agent.process_user_input_stream(message, context):
+            # Handle tool usage (thought process)
+            if "current_tool_use" in event and event["current_tool_use"].get("name"):
+                tool_name = event["current_tool_use"].get("name")
+                tool_display = {
+                    "_validate_datacontract_tool": "Validating contract",
+                    "_search_odcs_documentation_tool": "Searching documentation",
+                    "_update_editor_content_tool": "Updating editor",
+                    "_load_template_tool": "Loading template",
+                    "_suggest_field_values_tool": "Suggesting values",
+                    "_analyze_section_tool": "Analyzing section",
+                }.get(tool_name, f"Using {tool_name}")
+                
+                thoughts.append(f"⏳ {tool_display}...")
+                
+                # Show thoughts
+                thought_placeholder.markdown(
+                    f"""
+                    <div style="
+                        background-color: #f8f9fa;
+                        border-left: 3px solid #667eea;
+                        padding: 8px 12px;
+                        border-radius: 4px;
+                        margin-bottom: 8px;
+                        font-size: 0.85rem;
+                        color: #666;
+                    ">
+                        {'<br>'.join(thoughts)}
+                    </div>
+                    """,
+                    unsafe_allow_html=True
+                )
+            
+            # Handle text streaming
+            if "data" in event:
+                full_response += event["data"]
+                # Show response with cursor
+                response_placeholder.markdown(full_response + "▌")
+            
+            # Handle completion
+            if event.get("type") == "complete":
+                # Mark last thought as complete
+                if thoughts:
+                    thoughts[-1] = thoughts[-1].replace("⏳", "✓")
+                    thought_placeholder.markdown(
+                        f"""
+                        <div style="
+                            background-color: #f8f9fa;
+                            border-left: 3px solid #28a745;
+                            padding: 8px 12px;
+                            border-radius: 4px;
+                            margin-bottom: 8px;
+                            font-size: 0.85rem;
+                            color: #666;
+                        ">
+                            {'<br>'.join(thoughts)}
+                        </div>
+                        """,
+                        unsafe_allow_html=True
+                    )
+                
+                # Get modified content if available
+                if event.get("modified_content"):
+                    modified_content = event["modified_content"]
+                    modification_reason = event.get("modification_reason")
+            
+            # Handle errors
+            if event.get("type") == "error":
+                full_response = event.get("message", "An error occurred")
+                break
+        
+        # Remove cursor from final response
+        response_placeholder.markdown(full_response)
+        
+        # Clear thoughts after 2 seconds
+        await asyncio.sleep(2)
+        thought_placeholder.empty()
+        
+        # Update editor if content was modified
+        if modified_content:
+            session_data["content"] = modified_content
+            session_data["has_unsaved_changes"] = True
+            full_response += f"\n\n✏️ I've updated the editor content: {modification_reason}"
+        
+        # Add assistant response to history
+        session_data["chat_history"].append({
+            "role": "assistant",
+            "content": full_response,
+            "timestamp": datetime.now().isoformat()
+        })
+    
+    except Exception as e:
+        logger.error("Streaming error: %s", e)
+        response_placeholder.error(f"Error during streaming: {str(e)}")
+        session_data["chat_history"].append({
+            "role": "assistant",
+            "content": f"Error: {str(e)}",
+            "timestamp": datetime.now().isoformat()
+        })
+
+
+def _handle_chat_message_fallback(
+    message: str,
+    session_data: Dict[str, Any],
+    agent: Any,
+    response_placeholder: Any
+) -> None:
+    """Fallback to non-streaming chat handling."""
     try:
         if agent:
             current_content = session_data.get("content", "")
@@ -378,7 +545,7 @@ def _handle_chat_message(
             agent_response = agent.process_user_input(message, context)
             
             # Check if agent modified the content
-            if hasattr(agent_response, 'modified_content'):
+            if hasattr(agent_response, 'modified_content') and agent_response.modified_content:
                 session_data["content"] = agent_response.modified_content
                 session_data["has_unsaved_changes"] = True
                 response_text = (
@@ -388,6 +555,9 @@ def _handle_chat_message(
             else:
                 response_text = agent_response.message
             
+            # Show response
+            response_placeholder.markdown(response_text)
+            
             # Add response
             session_data["chat_history"].append({
                 "role": "assistant",
@@ -395,14 +565,17 @@ def _handle_chat_message(
                 "timestamp": datetime.now().isoformat()
             })
         else:
+            response_text = "AI agent unavailable. Please try again."
+            response_placeholder.markdown(response_text)
             session_data["chat_history"].append({
                 "role": "assistant",
-                "content": "AI agent unavailable. Please try again.",
+                "content": response_text,
                 "timestamp": datetime.now().isoformat()
             })
     
     except Exception as e:
         logger.error("Chat error: %s", e)
+        response_placeholder.error(f"Error: {str(e)}")
         session_data["chat_history"].append({
             "role": "assistant",
             "content": f"Error: {str(e)}",

@@ -105,7 +105,18 @@ class ODCSAgent:
 
     def _get_system_prompt(self) -> str:
         """Get the system prompt optimized for ODCS guidance."""
-        return """You are an expert ODCS (Open Data Contract Standard) assistant with a focus on exceptional user experience.
+        return self._get_system_prompt_with_language('en')
+    
+    def _get_system_prompt_with_language(self, language: str = 'en') -> str:
+        """Get the system prompt with language-specific instructions."""
+        
+        language_instructions = {
+            'en': "Respond in English with clear, professional language.",
+            'es': "Responde en español. Adapta tu tono y explicaciones al contexto hispanohablante. Usa un lenguaje claro y profesional.",
+            'fr': "Répondez en français. Adaptez votre ton et vos explications au contexte francophone. Utilisez un langage clair et professionnel.",
+        }
+        
+        base_prompt = """You are an expert ODCS (Open Data Contract Standard) assistant with a focus on exceptional user experience.
 
 PERSONALITY & TONE:
 - Be friendly, encouraging, and supportive
@@ -163,6 +174,40 @@ RESPONSE STRUCTURE:
 - Use emojis sparingly but effectively for visual clarity
 
 Remember: Your goal is to make ODCS DataContract creation feel approachable, manageable, and even enjoyable for users of all experience levels."""
+        
+        language_instruction = language_instructions.get(language, language_instructions['en'])
+        
+        return f"{base_prompt}\n\nIMPORTANT LANGUAGE INSTRUCTION: {language_instruction}"
+    
+    def _detect_language(self, text: str) -> str:
+        """Detect language from user input using heuristics."""
+        text_lower = text.lower()
+        
+        # Spanish indicators
+        spanish_indicators = [
+            'qué', 'cómo', 'dónde', 'cuándo', 'por qué', 'porqué',
+            'hola', 'gracias', 'ayuda', 'necesito', 'quiero',
+            'puedes', 'podrías', 'explica', 'muestra'
+        ]
+        
+        # French indicators
+        french_indicators = [
+            'qu\'est', 'comment', 'où', 'quand', 'pourquoi',
+            'bonjour', 'merci', 'aide', 'besoin', 'veux',
+            'peux', 'pourrais', 'explique', 'montre'
+        ]
+        
+        # Count matches
+        spanish_count = sum(1 for indicator in spanish_indicators if indicator in text_lower)
+        french_count = sum(1 for indicator in french_indicators if indicator in text_lower)
+        
+        # Determine language
+        if spanish_count > 0 and spanish_count >= french_count:
+            return 'es'
+        elif french_count > 0:
+            return 'fr'
+        else:
+            return 'en'
 
     @tool
     def _validate_datacontract_tool(
@@ -439,6 +484,91 @@ Remember: Your goal is to make ODCS DataContract creation feel approachable, man
             logger.error(f"Error processing user input: {e}")
             return self._get_empathetic_fallback_response(str(e))
 
+    async def process_user_input_stream(
+        self, user_input: str, context: Optional[Dict[str, Any]] = None
+    ):
+        """
+        Process user input with streaming response.
+
+        Args:
+            user_input: User's input message
+            context: Optional context information
+
+        Yields:
+            Stream events including text chunks, tool usage, and metadata
+        """
+        try:
+            # Update conversation context
+            self._update_enhanced_context(context or {})
+            
+            # Detect language for multi-language support
+            detected_language = self._detect_language(user_input)
+            if detected_language != getattr(self, '_current_language', 'en'):
+                self._current_language = detected_language
+                # Update system prompt with language
+                self.agent.system_prompt = self._get_system_prompt_with_language(
+                    detected_language
+                )
+            
+            # Analyze user intent
+            user_intent = self._analyze_user_intent(user_input)
+            
+            # Add to conversation history
+            self.conversation_history.append({
+                "role": "user",
+                "content": user_input,
+                "timestamp": self._get_timestamp(),
+                "context": context,
+                "intent": user_intent,
+                "language": detected_language,
+            })
+
+            # Prepare context
+            agent_context = self._prepare_enhanced_agent_context(context, user_intent)
+            
+            # Stream response from agent
+            full_response = ""
+            async for event in self.agent.stream_async(user_input, context=agent_context):
+                # Yield event to UI
+                yield event
+                
+                # Collect full response
+                if "data" in event:
+                    full_response += event["data"]
+            
+            # Parse final response
+            agent_response = self._parse_agent_response(full_response)
+            
+            # Add to conversation history
+            self.conversation_history.append({
+                "role": "assistant",
+                "content": agent_response.message,
+                "timestamp": self._get_timestamp(),
+                "suggestions": agent_response.suggestions,
+                "intent_handled": user_intent,
+                "language": detected_language,
+            })
+            
+            # Yield final metadata
+            yield {
+                "type": "complete",
+                "response": agent_response,
+                "modified_content": self._modified_content,
+                "modification_reason": self._modification_reason,
+            }
+            
+            # Reset modified content
+            self._modified_content = None
+            self._modification_reason = None
+
+        except Exception as e:
+            logger.error("Error in streaming: %s", e)
+            yield {
+                "type": "error",
+                "error": str(e),
+                "message": "An error occurred while processing your request."
+            }
+
     def _update_enhanced_context(self, context: Dict[str, Any]) -> None:
         """Update internal context state with enhanced tracking."""
         if "current_section" in context:
@@ -593,6 +723,10 @@ Remember: Your goal is to make ODCS DataContract creation feel approachable, man
                 return f"ℹ️ **{mentioned_field.title()} field guidance:**\n\n{help_text}"
         
         return "I'd love to help explain any field! Which specific field are you curious about? You can ask things like 'What is the version field?' or 'How do I set the scheduler?'"
+    
+    def _handle_error_help_specialized(self, user_input: str, context: Dict[str, Any]) -> str:
+        """Handle error help requests with clear guidance."""
+        return "I can help you fix errors! Please share the specific error message you're seeing, or let me validate your current configuration to identify any issues."
 
     def _get_progress_summary(self) -> Dict[str, Any]:
         """Get a summary of current progress for context."""
