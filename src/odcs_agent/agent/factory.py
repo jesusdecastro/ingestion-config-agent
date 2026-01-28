@@ -155,79 +155,149 @@ class AgentFactory:
         Verify AWS Bedrock access with proper role assumption.
         
         Uses GR_Data SSO profile and assumes tribu-aws role.
+        Automatically attempts SSO login if credentials are missing or expired.
         
         Args:
             config: Configuration object
             
         Raises:
-            Exception: If Bedrock access verification fails
+            Exception: If Bedrock access verification fails after retry
         """
-        try:
-            import boto3
-            from botocore.exceptions import ClientError, NoCredentialsError
-            
-            # Always use tribu-aws profile (ignore AWS_PROFILE env var)
-            aws_profile = 'tribu-aws'
-            logger.info(f"Using AWS profile: {aws_profile}")
-            
-            # Create session with profile (handles role assumption automatically)
-            session = boto3.Session(profile_name=aws_profile)
-            
-            # Test STS access to verify credentials
-            sts = session.client('sts', region_name=config.llm.region)
+        import subprocess
+        
+        max_retries = 1
+        for attempt in range(max_retries + 1):
             try:
-                identity = sts.get_caller_identity()
-                logger.info(f"AWS Identity verified: {identity.get('Arn', 'Unknown')}")
-                logger.info(f"Account: {identity.get('Account', 'Unknown')}")
-            except ClientError as e:
-                error_code = e.response['Error']['Code']
-                if error_code in ['InvalidClientTokenId', 'ExpiredToken']:
-                    raise Exception(
-                        "AWS SSO session expired. Please run:\n"
-                        "  aws sso login --profile GR_Data\n"
-                        "Then try again."
-                    )
-                raise
-            
-            # Test Bedrock access
-            bedrock = session.client('bedrock', region_name=config.llm.region)
-            
-            # Verify basic Bedrock access by listing models
-            try:
-                models = bedrock.list_foundation_models(
-                    byProvider='anthropic'
+                import boto3
+                from botocore.exceptions import (
+                    ClientError, NoCredentialsError, TokenRetrievalError
                 )
-                logger.info(f"Bedrock access verified - found {len(models.get('modelSummaries', []))} Anthropic models")
-            except ClientError as e:
-                if e.response['Error']['Code'] == 'AccessDeniedException':
+                
+                # Always use tribu-aws profile (ignore AWS_PROFILE env var)
+                aws_profile = 'tribu-aws'
+                logger.info("Using AWS profile: %s", aws_profile)
+                
+                # Create session with profile
+                session = boto3.Session(profile_name=aws_profile)
+                
+                # Test STS access to verify credentials
+                sts = session.client('sts', region_name=config.llm.region)
+                try:
+                    identity = sts.get_caller_identity()
+                    logger.info(
+                        "AWS Identity verified: %s",
+                        identity.get('Arn', 'Unknown')
+                    )
+                    logger.info("Account: %s", identity.get('Account', 'Unknown'))
+                except ClientError as e:
+                    error_code = e.response['Error']['Code']
+                    if error_code in ['InvalidClientTokenId', 'ExpiredToken']:
+                        if attempt < max_retries:
+                            logger.warning(
+                                "AWS SSO session expired. "
+                                "Attempting automatic login..."
+                            )
+                            raise  # Will be caught and trigger SSO login
+                        raise Exception(
+                            "AWS SSO session expired. Please run:\n"
+                            "  aws sso login --profile GR_Data\n"
+                            "Then try again."
+                        )
+                    raise
+                
+                # Test Bedrock access
+                bedrock = session.client('bedrock', region_name=config.llm.region)
+                
+                # Verify basic Bedrock access by listing models
+                try:
+                    models = bedrock.list_foundation_models(
+                        byProvider='anthropic'
+                    )
+                    model_count = len(models.get('modelSummaries', []))
+                    logger.info(
+                        "Bedrock access verified - found %d Anthropic models",
+                        model_count
+                    )
+                except ClientError as e:
+                    if e.response['Error']['Code'] == 'AccessDeniedException':
+                        raise Exception(
+                            "AWS credentials don't have permission to access "
+                            "Bedrock. Verify the tribu-aws role has Bedrock "
+                            "permissions."
+                        )
+                    raise
+                
+                # Test inference profile access
+                bedrock_runtime = session.client(
+                    'bedrock-runtime',
+                    region_name=config.llm.region
+                )
+                inference_profile_id = config.llm.model_id
+                logger.info(
+                    "Bedrock runtime client created for: %s",
+                    inference_profile_id
+                )
+                logger.info(
+                    "Bedrock access verified in region: %s",
+                    config.llm.region
+                )
+                
+                # Success - exit retry loop
+                return
+                
+            except (NoCredentialsError, TokenRetrievalError, ClientError) as e:
+                if attempt < max_retries:
+                    # Attempt automatic SSO login
+                    logger.warning(
+                        "AWS credentials not found or expired. "
+                        "Attempting automatic SSO login..."
+                    )
+                    try:
+                        result = subprocess.run(
+                            ['aws', 'sso', 'login', '--profile', 'GR_Data'],
+                            capture_output=True,
+                            text=True,
+                            timeout=120  # 2 minute timeout
+                        )
+                        
+                        if result.returncode == 0:
+                            logger.info("AWS SSO login successful. Retrying...")
+                            continue  # Retry verification
+                        else:
+                            logger.error(
+                                "AWS SSO login failed: %s",
+                                result.stderr
+                            )
+                            raise Exception(
+                                "Automatic AWS SSO login failed. "
+                                "Please run manually:\n"
+                                "  aws sso login --profile GR_Data"
+                            )
+                    except subprocess.TimeoutExpired:
+                        raise Exception(
+                            "AWS SSO login timed out. "
+                            "Please run manually:\n"
+                            "  aws sso login --profile GR_Data"
+                        )
+                    except FileNotFoundError:
+                        raise Exception(
+                            "AWS CLI not found. Please install AWS CLI and run:\n"
+                            "  aws sso login --profile GR_Data"
+                        )
+                else:
+                    # Final attempt failed
                     raise Exception(
-                        "AWS credentials don't have permission to access Bedrock. "
-                        "Verify the tribu-aws role has Bedrock permissions."
+                        "AWS credentials not found after SSO login attempt. "
+                        "Please run:\n"
+                        "  aws sso login --profile GR_Data"
+                    )
+            except Exception as e:
+                # Re-raise with context if not already formatted
+                if "aws sso login" not in str(e):
+                    raise Exception(
+                        f"Bedrock access verification failed: {e}"
                     )
                 raise
-            
-            # Test inference profile access
-            bedrock_runtime = session.client('bedrock-runtime', region_name=config.llm.region)
-            inference_profile_id = config.llm.model_id
-            logger.info(f"Bedrock runtime client created for: {inference_profile_id}")
-            logger.info(f"Bedrock access verified in region: {config.llm.region}")
-            
-        except NoCredentialsError:
-            raise Exception(
-                "AWS credentials not found. Please run:\n"
-                "  aws sso login --profile GR_Data"
-            )
-        except ClientError as e:
-            error_code = e.response['Error']['Code']
-            if error_code == 'UnauthorizedOperation':
-                raise Exception("AWS credentials don't have permission to access Bedrock.")
-            else:
-                raise Exception(f"AWS error: {e}")
-        except Exception as e:
-            # Re-raise with context if not already formatted
-            if "aws sso login" not in str(e):
-                raise Exception(f"Bedrock access verification failed: {e}")
-            raise
 
     @staticmethod
     def _create_default_validator() -> DataContractValidator:
