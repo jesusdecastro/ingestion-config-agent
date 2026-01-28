@@ -291,8 +291,8 @@ def _render_editor_section(session_data: Dict[str, Any]) -> None:
     if session_data.get("has_unsaved_changes"):
         st.caption("⚠️ Unsaved changes")
     
-    # Validation panel (compact)
-    if live_validation or st.session_state.get("trigger_validation"):
+    # Validation panel (compact) - check session state for live validation
+    if st.session_state.get("live_validation", True) or st.session_state.get("trigger_validation"):
         st.markdown("---")
         st.markdown("#### Validation Results")
         _render_validation(updated_content, format_option)
