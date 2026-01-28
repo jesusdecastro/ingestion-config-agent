@@ -53,28 +53,34 @@ def render_native_chat(
     if "chat_history" not in session_data:
         session_data["chat_history"] = []
 
-    # Prominent chat header with Santander accent
+    # VERY PROMINENT chat header with Santander branding
     st.markdown(
         """
         <div style="
             background: linear-gradient(90deg, #EC0000 0%, #C00000 100%);
             color: white;
-            padding: 0.75rem 1rem;
-            border-radius: 6px 6px 0 0;
-            margin-bottom: 0.5rem;
-            font-weight: 600;
-            font-size: 1.1rem;
+            padding: 1rem 1.5rem;
+            border-radius: 8px;
+            margin-bottom: 1rem;
+            font-weight: 700;
+            font-size: 1.3rem;
+            text-align: center;
+            box-shadow: 0 4px 12px rgba(236, 0, 0, 0.3);
         ">
-            💬 AI Assistant
+            💬 AI ASSISTANT CHAT
         </div>
         """,
         unsafe_allow_html=True
     )
     
+    # Status indicator
     _render_status_indicator(agent_status)
 
-    # Chat messages container with increased height for visibility
-    chat_container = st.container(height=550)
+    # Chat messages container with VERY visible height
+    st.markdown("---")
+    st.markdown("**Messages:**")
+    
+    chat_container = st.container(height=500)
 
     with chat_container:
         # Render all messages using native st.chat_message
@@ -85,10 +91,9 @@ def render_native_chat(
         if not session_data["chat_history"]:
             _render_empty_state(agent_status)
 
-    # Settings and controls
-    _render_chat_controls(session_data, agent_status)
-
-    # Chat input at bottom (pinned)
+    # Chat input at bottom - VERY VISIBLE
+    st.markdown("---")
+    st.markdown("**Type your message:**")
     _render_chat_input(session_data, agent, agent_status)
 
 

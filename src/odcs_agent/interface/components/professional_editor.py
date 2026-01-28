@@ -118,13 +118,27 @@ def render_professional_ide(
     if action:
         return action
     
-    # Main layout: editor (60%) + chat (40%) - no gap for compact design
-    editor_col, chat_col = st.columns([60, 40], gap="small")
+    # Main layout: editor (55%) + chat (45%) with visible separation
+    editor_col, chat_col = st.columns([55, 45], gap="medium")
     
     with editor_col:
         _render_editor_section(session_data)
     
     with chat_col:
+        # Add visible container for chat
+        st.markdown(
+            """
+            <div style="
+                background: white;
+                border: 2px solid #EC0000;
+                border-radius: 8px;
+                padding: 0.5rem;
+                min-height: 700px;
+            ">
+            </div>
+            """,
+            unsafe_allow_html=True
+        )
         render_native_chat(session_data, agent, agent_status)
     
     return None
