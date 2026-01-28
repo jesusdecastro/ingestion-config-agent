@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any, Dict, Optional
 
 import streamlit as st
+import streamlit.components.v1 as components
 
 from ..agent import AgentFactory
 from ..config import get_config
@@ -339,26 +340,44 @@ class ODCSIDEApp:
 
         # Get session data
         session_data = st.session_state.current_session
-        
+
+        # Add unsaved changes protection
+        self._add_unsaved_changes_protection(session_data)
+
         # Initialize agent status if not present
         if "agent_status" not in st.session_state:
             st.session_state.agent_status = "not_started"
-        
+
         # Get agent status
         agent_status = st.session_state.agent_status
-        
+
         # Get or initialize agent (cached in session state)
         agent = self._get_or_initialize_agent_cached()
-        
+
         try:
             # Render professional IDE
             action = render_professional_ide(session_data, agent, agent_status)
 
             # Handle close session action
             if action and isinstance(action, dict) and action.get("action") == "close_session":
-                # Save before closing
+                # Check for unsaved changes before closing
                 if session_data.get("has_unsaved_changes"):
-                    self._save_session(session_data)
+                    if not st.session_state.get("confirm_close"):
+                        st.warning("You have unsaved changes. Save before closing?")
+                        col1, col2, col3 = st.columns(3)
+                        with col1:
+                            if st.button("Save & Close", type="primary"):
+                                self._save_session(session_data)
+                                st.session_state.current_session = None
+                                st.rerun()
+                        with col2:
+                            if st.button("Close Without Saving"):
+                                st.session_state.current_session = None
+                                st.rerun()
+                        with col3:
+                            if st.button("Cancel"):
+                                pass
+                        return
                 st.session_state.current_session = None
                 st.rerun()
 
@@ -367,13 +386,55 @@ class ODCSIDEApp:
                 if self._save_session(session_data):
                     st.success("✅ Session saved")
                 st.session_state.manual_save = False
-                
+
         except Exception as e:
             logger.error("Error rendering editor: %s", e)
             st.error(f"Editor error: {e}")
             if st.button("← Back to Sessions"):
                 st.session_state.current_session = None
                 st.rerun()
+
+    def _add_unsaved_changes_protection(self, session_data: Dict[str, Any]) -> None:
+        """
+        Add JavaScript to protect against data loss on page refresh.
+
+        :param session_data: Current session data
+        """
+        has_unsaved_changes = session_data.get("has_unsaved_changes", False)
+
+        # Inject JavaScript to handle beforeunload event
+        js_code = f"""
+        <script>
+        (function() {{
+            const hasUnsavedChanges = {'true' if has_unsaved_changes else 'false'};
+
+            // Remove any existing listener first
+            window.onbeforeunload = null;
+
+            if (hasUnsavedChanges) {{
+                // Add listener for page refresh/close
+                window.onbeforeunload = function(e) {{
+                    // Standard way to show confirmation dialog
+                    const confirmationMessage = 'You have unsaved changes. Are you sure you want to leave?';
+
+                    // For modern browsers
+                    e.preventDefault();
+                    e.returnValue = confirmationMessage;
+
+                    // For older browsers
+                    return confirmationMessage;
+                }};
+
+                console.log('Unsaved changes protection enabled');
+            }} else {{
+                console.log('No unsaved changes - protection disabled');
+            }}
+        }})();
+        </script>
+        """
+
+        # Inject the JavaScript
+        st.components.v1.html(js_code, height=0)
 
     def _get_or_initialize_agent_cached(self) -> Optional[Any]:
         """Get or initialize AI agent with proper caching."""
