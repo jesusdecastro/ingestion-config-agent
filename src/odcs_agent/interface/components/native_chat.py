@@ -125,14 +125,14 @@ def _render_status_indicator(agent_status: str) -> None:
 
     # Use Streamlit's native status component
     if status_type == "success":
-        st.success(f"{icon} {text}", icon="✅")
+        st.success(f"{icon} {text}")
     elif status_type == "error":
-        st.error(f"{icon} {text}", icon="❌")
+        st.error(f"{icon} {text}")
         if st.button("Retry Connection", key="retry_connection"):
             st.session_state.agent_status = "not_started"
             st.rerun()
     else:
-        st.info(f"{icon} {text}", icon="⏳")
+        st.info(f"{icon} {text}")
 
 
 def _render_chat_message(message: Dict[str, Any]) -> None:
