@@ -254,20 +254,8 @@ def _build_message_html(message: Dict[str, Any]) -> str:
     except (ValueError, TypeError):
         time_str = ""
     
-    # Convert markdown-style formatting to HTML (but don't escape HTML tags)
-    # Only escape user-generated content that could be malicious
-    import html
-    
-    # First escape any HTML to prevent XSS
-    content_safe = html.escape(content)
-    
-    # Then convert markdown-style formatting back to HTML
-    content_safe = content_safe.replace("\n", "<br>")
-    # Convert **bold** to <strong>
-    import re
-    content_safe = re.sub(r'\*\*([^*]+)\*\*', r'<strong>\1</strong>', content_safe)
-    # Convert bullet points
-    content_safe = re.sub(r'•\s', r'<br>• ', content_safe)
+    # Sanitize content - allow safe HTML tags but escape dangerous ones
+    content_safe = _sanitize_html_content(content)
     
     role_class = "user" if role == "user" else "assistant"
     role_label = "You" if role == "user" else "Assistant"
@@ -280,6 +268,40 @@ def _build_message_html(message: Dict[str, Any]) -> str:
             </div>
         </div>
     """
+
+
+def _sanitize_html_content(content: str) -> str:
+    """Sanitize HTML content - allow safe tags, escape dangerous ones."""
+    # List of safe HTML tags we want to allow
+    safe_tags = ['br', 'strong', 'em', 'b', 'i', 'u', 'p', 'ul', 'ol', 'li', 'code', 'pre']
+    
+    # First, escape script and style tags completely
+    content = re.sub(r'<script[^>]*>.*?</script>', '', content, flags=re.IGNORECASE | re.DOTALL)
+    content = re.sub(r'<style[^>]*>.*?</style>', '', content, flags=re.IGNORECASE | re.DOTALL)
+    
+    # Convert markdown-style formatting to HTML
+    content = content.replace("\n", "<br>")
+    content = re.sub(r'\*\*([^*]+)\*\*', r'<strong>\1</strong>', content)
+    content = re.sub(r'\*([^*]+)\*', r'<em>\1</em>', content)
+    
+    # Escape any remaining < and > that aren't part of safe tags
+    # This is a simple approach - for production, use a proper HTML sanitizer library
+    def escape_unsafe_tags(match):
+        tag = match.group(1).lower()
+        if tag.startswith('/'):
+            tag_name = tag[1:]
+        else:
+            tag_name = tag.split()[0] if ' ' in tag else tag
+        
+        if tag_name in safe_tags:
+            return match.group(0)  # Keep safe tags
+        else:
+            return html.escape(match.group(0))  # Escape unsafe tags
+    
+    # This regex matches HTML tags
+    content = re.sub(r'<([^>]+)>', escape_unsafe_tags, content)
+    
+    return content
 
 
 def _build_empty_state_html(agent_status: str) -> str:
