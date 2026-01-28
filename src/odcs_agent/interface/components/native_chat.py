@@ -296,6 +296,7 @@ def _handle_streaming_response(
         thoughts = []
         modified_content = None
         modification_reason = None
+        current_tool = None  # Track current tool to avoid duplicates
 
         try:
             # Get or create event loop
@@ -307,18 +308,28 @@ def _handle_streaming_response(
 
             # Run streaming
             async def stream():
-                nonlocal full_response, thoughts, modified_content, modification_reason
+                nonlocal full_response, thoughts, modified_content, modification_reason, current_tool
 
                 async for event in agent.process_user_input_stream(message, context):
                     # Handle tool usage
                     if "current_tool_use" in event and event["current_tool_use"].get("name"):
                         tool_name = event["current_tool_use"].get("name")
-                        tool_display = _get_tool_display_name(tool_name)
-                        thoughts.append(f"⏳ {tool_display}...")
+                        
+                        # Only add if it's a different tool than the current one
+                        if tool_name != current_tool:
+                            current_tool = tool_name
+                            tool_display = _get_tool_display_name(tool_name)
+                            
+                            # Mark previous tool as complete if exists
+                            if thoughts and thoughts[-1].startswith("⏳"):
+                                thoughts[-1] = thoughts[-1].replace("⏳", "✓")
+                            
+                            # Add new tool
+                            thoughts.append(f"⏳ {tool_display}...")
 
-                        # Show thinking process
-                        if st.session_state.get("chat_show_thinking", True):
-                            thinking_placeholder.info("\n".join(thoughts))
+                            # Show thinking process
+                            if st.session_state.get("chat_show_thinking", True):
+                                thinking_placeholder.info("\n".join(thoughts))
 
                     # Handle text streaming
                     if "data" in event:
@@ -327,8 +338,8 @@ def _handle_streaming_response(
 
                     # Handle completion
                     if event.get("type") == "complete":
-                        # Mark complete
-                        if thoughts:
+                        # Mark last tool as complete
+                        if thoughts and thoughts[-1].startswith("⏳"):
                             thoughts[-1] = thoughts[-1].replace("⏳", "✓")
                             if st.session_state.get("chat_show_thinking", True):
                                 thinking_placeholder.success("\n".join(thoughts))
