@@ -53,12 +53,28 @@ def render_native_chat(
     if "chat_history" not in session_data:
         session_data["chat_history"] = []
 
-    # Chat container with proper styling
-    st.markdown("### AI Assistant")
+    # Prominent chat header with Santander accent
+    st.markdown(
+        """
+        <div style="
+            background: linear-gradient(90deg, #EC0000 0%, #C00000 100%);
+            color: white;
+            padding: 0.75rem 1rem;
+            border-radius: 6px 6px 0 0;
+            margin-bottom: 0.5rem;
+            font-weight: 600;
+            font-size: 1.1rem;
+        ">
+            💬 AI Assistant
+        </div>
+        """,
+        unsafe_allow_html=True
+    )
+    
     _render_status_indicator(agent_status)
 
-    # Chat messages container with fixed height
-    chat_container = st.container(height=500)
+    # Chat messages container with increased height for visibility
+    chat_container = st.container(height=550)
 
     with chat_container:
         # Render all messages using native st.chat_message
@@ -124,12 +140,38 @@ def _render_chat_message(message: Dict[str, Any]) -> None:
 
 
 def _render_empty_state(agent_status: str) -> None:
-    """Render empty state when no messages exist."""
+    """Render prominent empty state when no messages exist."""
     if agent_status == "ready":
-        st.info(
-            "👋 Welcome! Ask me anything about ODCS DataContracts.\n\n"
-            "I can help you create, validate, and improve your contracts.",
-            icon="💬"
+        st.markdown(
+            """
+            <div style="
+                text-align: center;
+                padding: 3rem 1.5rem;
+                background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
+                border-radius: 8px;
+                border: 2px dashed #EC0000;
+                margin: 2rem 0;
+            ">
+                <div style="font-size: 3rem; margin-bottom: 1rem;">💬</div>
+                <div style="font-size: 1.2rem; font-weight: 600; color: #EC0000; margin-bottom: 0.5rem;">
+                    Start a Conversation
+                </div>
+                <div style="color: #666; font-size: 0.95rem; line-height: 1.6;">
+                    Ask me anything about ODCS DataContracts.<br>
+                    I can help you create, validate, and improve your contracts.
+                </div>
+                <div style="margin-top: 1.5rem; padding: 1rem; background: white; border-radius: 6px; text-align: left;">
+                    <div style="font-weight: 600; margin-bottom: 0.5rem; color: #333;">Try asking:</div>
+                    <div style="color: #666; font-size: 0.85rem; line-height: 1.8;">
+                        • "Add a description field to metadata"<br>
+                        • "Validate my current contract"<br>
+                        • "What fields are required in the info section?"<br>
+                        • "Show me an example of a data quality rule"
+                    </div>
+                </div>
+            </div>
+            """,
+            unsafe_allow_html=True
         )
     elif agent_status == "initializing":
         st.info("Connecting to AI Assistant...", icon="⏳")

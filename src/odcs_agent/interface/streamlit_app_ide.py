@@ -372,6 +372,33 @@ class ODCSIDEApp:
             .stChatInput > div {
                 padding: 0.5rem;
             }
+
+            /* Make chat more prominent */
+            .stChatMessage {
+                background-color: #f8f9fa;
+                border-radius: 8px;
+                padding: 0.75rem;
+                margin-bottom: 0.75rem;
+                border-left: 3px solid #EC0000;
+            }
+
+            /* Chat input styling */
+            .stChatInput input {
+                border: 2px solid #EC0000 !important;
+                border-radius: 6px !important;
+                font-size: 0.9rem !important;
+            }
+
+            .stChatInput input:focus {
+                box-shadow: 0 0 0 2px rgba(236, 0, 0, 0.2) !important;
+            }
+
+            /* Chat container */
+            [data-testid="stVerticalBlock"] > div:has(.stChatMessage) {
+                background-color: white;
+                border-radius: 8px;
+                padding: 1rem;
+            }
             </style>
             """,
             unsafe_allow_html=True,
