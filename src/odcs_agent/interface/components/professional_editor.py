@@ -236,42 +236,48 @@ def _render_editor_section(session_data: Dict[str, Any]) -> None:
             padding: 16px !important;
             tab-size: 2;
         }
-        
+
+        /* Fix placeholder visibility */
+        .stTextArea textarea::placeholder {
+            color: #6c757d !important;
+            opacity: 0.8 !important;
+        }
+
         /* Syntax highlighting colors for dark theme */
         .stTextArea textarea::selection {
             background-color: #264f78;
         }
-        
+
         /* Line numbers effect with background */
         .stTextArea {
             position: relative;
         }
-        
+
         .stTextArea textarea:focus {
             border-color: #667eea !important;
             box-shadow: 0 0 0 2px rgba(102, 126, 234, 0.2) !important;
             outline: none !important;
         }
-        
+
         /* Scrollbar for editor */
         .stTextArea textarea::-webkit-scrollbar {
             width: 12px;
             height: 12px;
         }
-        
+
         .stTextArea textarea::-webkit-scrollbar-track {
             background: #1e1e1e;
         }
-        
+
         .stTextArea textarea::-webkit-scrollbar-thumb {
             background: #424242;
             border-radius: 6px;
         }
-        
+
         .stTextArea textarea::-webkit-scrollbar-thumb:hover {
             background: #4e4e4e;
         }
-        
+
         /* Editor container */
         .editor-container {
             background-color: #1e1e1e;
@@ -280,7 +286,7 @@ def _render_editor_section(session_data: Dict[str, Any]) -> None:
             border: 1px solid #3c3c3c;
             margin-bottom: 1rem;
         }
-        
+
         .editor-header {
             display: flex;
             justify-content: space-between;
@@ -290,13 +296,13 @@ def _render_editor_section(session_data: Dict[str, Any]) -> None:
             border-radius: 6px 6px 0 0;
             margin-bottom: 8px;
         }
-        
+
         .editor-title {
             color: #cccccc;
             font-size: 0.85rem;
             font-weight: 500;
         }
-        
+
         .editor-info {
             color: #858585;
             font-size: 0.75rem;
@@ -318,10 +324,19 @@ def _render_editor_section(session_data: Dict[str, Any]) -> None:
         )
         session_data["format"] = format_option
     
-    # Editor info bar
+    # Editor info bar with enhanced information
     line_count = len(current_content.split('\n')) if current_content else 0
-    char_count = len(current_content)
-    
+    word_count = len(current_content.split()) if current_content else 0
+
+    # Calculate file size
+    size_bytes = len(current_content.encode('utf-8'))
+    if size_bytes < 1024:
+        size_str = f"{size_bytes} B"
+    elif size_bytes < 1024 * 1024:
+        size_str = f"{size_bytes / 1024:.1f} KB"
+    else:
+        size_str = f"{size_bytes / (1024 * 1024):.1f} MB"
+
     st.markdown(
         f"""
         <div class="editor-header">
@@ -329,7 +344,7 @@ def _render_editor_section(session_data: Dict[str, Any]) -> None:
                 {format_option.upper()} Editor
             </div>
             <div class="editor-info">
-                Lines: {line_count} | Characters: {char_count}
+                Lines: {line_count} | Words: {word_count} | Size: {size_str}
             </div>
         </div>
         """,

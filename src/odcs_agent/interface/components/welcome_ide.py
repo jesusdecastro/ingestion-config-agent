@@ -294,16 +294,24 @@ def _render_storage_configuration() -> Optional[Dict[str, Any]]:
                         f"font-size: 1rem;'>{session_name}</div>",
                         unsafe_allow_html=True
                     )
+                    # Add last modified info
+                    last_modified = session.get('last_modified', '')
+                    if last_modified:
+                        try:
+                            from datetime import datetime
+                            dt = datetime.fromisoformat(last_modified)
+                            time_str = dt.strftime("%Y-%m-%d %H:%M")
+                            st.caption(f"📅 Last modified: {time_str}")
+                        except:
+                            pass
                 with col2:
-                    # Show progress percentage
+                    # Show progress percentage with progress bar
                     progress = session.get('completion_percentage', 0)
-                    st.markdown(
-                        f"<div style='padding: 0.5rem 0; color: #666666; "
-                        f"font-size: 0.9rem; display: flex; align-items: center; "
-                        f"height: 38px;'>Progress<br><strong>{progress}%</strong></div>",
-                        unsafe_allow_html=True
-                    )
+                    st.caption("Progress")
+                    st.progress(progress / 100)
+                    st.caption(f"**{progress}%**")
                 with col3:
+                    st.markdown("<br>", unsafe_allow_html=True)  # Spacing
                     if st.button(
                         "Open",
                         key=f"open_{session.get('id', 'unknown')}",
@@ -313,6 +321,13 @@ def _render_storage_configuration() -> Optional[Dict[str, Any]]:
                         with st.spinner(f"Loading session '{session_name}'..."):
                             st.session_state.open_session = session
                             st.rerun()
+                
+                # Divider between sessions
+                if idx < len(recent_sessions[:5]) - 1:
+                    st.markdown(
+                        "<hr style='margin: 0.5rem 0; border: 0; border-top: 1px solid #e0e0e0;'>",
+                        unsafe_allow_html=True
+                    )
 
     return None
 
