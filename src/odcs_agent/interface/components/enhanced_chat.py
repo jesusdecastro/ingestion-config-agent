@@ -251,13 +251,20 @@ def _build_message_html(message: Dict[str, Any]) -> str:
     except (ValueError, TypeError):
         time_str = ""
     
-    # Escape HTML in content
-    content_escaped = (
-        content.replace("&", "&amp;")
-        .replace("<", "&lt;")
-        .replace(">", "&gt;")
-        .replace("\n", "<br>")
-    )
+    # Convert markdown-style formatting to HTML (but don't escape HTML tags)
+    # Only escape user-generated content that could be malicious
+    import html
+    
+    # First escape any HTML to prevent XSS
+    content_safe = html.escape(content)
+    
+    # Then convert markdown-style formatting back to HTML
+    content_safe = content_safe.replace("\n", "<br>")
+    # Convert **bold** to <strong>
+    import re
+    content_safe = re.sub(r'\*\*([^*]+)\*\*', r'<strong>\1</strong>', content_safe)
+    # Convert bullet points
+    content_safe = re.sub(r'•\s', r'<br>• ', content_safe)
     
     role_class = "user" if role == "user" else "assistant"
     role_label = "You" if role == "user" else "Assistant"
@@ -265,7 +272,7 @@ def _build_message_html(message: Dict[str, Any]) -> str:
     return f"""
         <div class="chat-message {role_class}">
             <div class="message-bubble {role_class}">
-                <div class="message-content">{content_escaped}</div>
+                <div class="message-content">{content_safe}</div>
                 <div class="message-meta">{role_label} • {time_str}</div>
             </div>
         </div>

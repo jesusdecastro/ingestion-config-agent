@@ -220,6 +220,92 @@ def _render_editor_section(session_data: Dict[str, Any]) -> None:
     
     st.markdown("")  # Spacing
     
+    # Enhanced code editor styling
+    st.markdown(
+        """
+        <style>
+        /* Enhanced code editor */
+        .stTextArea textarea {
+            font-family: 'Fira Code', 'Consolas', 'Monaco', 'Courier New', monospace !important;
+            font-size: 14px !important;
+            line-height: 1.6 !important;
+            background-color: #1e1e1e !important;
+            color: #d4d4d4 !important;
+            border: 1px solid #3c3c3c !important;
+            border-radius: 8px !important;
+            padding: 16px !important;
+            tab-size: 2;
+        }
+        
+        /* Syntax highlighting colors for dark theme */
+        .stTextArea textarea::selection {
+            background-color: #264f78;
+        }
+        
+        /* Line numbers effect with background */
+        .stTextArea {
+            position: relative;
+        }
+        
+        .stTextArea textarea:focus {
+            border-color: #667eea !important;
+            box-shadow: 0 0 0 2px rgba(102, 126, 234, 0.2) !important;
+            outline: none !important;
+        }
+        
+        /* Scrollbar for editor */
+        .stTextArea textarea::-webkit-scrollbar {
+            width: 12px;
+            height: 12px;
+        }
+        
+        .stTextArea textarea::-webkit-scrollbar-track {
+            background: #1e1e1e;
+        }
+        
+        .stTextArea textarea::-webkit-scrollbar-thumb {
+            background: #424242;
+            border-radius: 6px;
+        }
+        
+        .stTextArea textarea::-webkit-scrollbar-thumb:hover {
+            background: #4e4e4e;
+        }
+        
+        /* Editor container */
+        .editor-container {
+            background-color: #1e1e1e;
+            border-radius: 8px;
+            padding: 8px;
+            border: 1px solid #3c3c3c;
+            margin-bottom: 1rem;
+        }
+        
+        .editor-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 8px 12px;
+            background-color: #252526;
+            border-radius: 6px 6px 0 0;
+            margin-bottom: 8px;
+        }
+        
+        .editor-title {
+            color: #cccccc;
+            font-size: 0.85rem;
+            font-weight: 500;
+        }
+        
+        .editor-info {
+            color: #858585;
+            font-size: 0.75rem;
+        }
+        </style>
+        """,
+        unsafe_allow_html=True
+    )
+    
     # Get current content
     current_content = session_data.get("content", "")
     
@@ -232,13 +318,32 @@ def _render_editor_section(session_data: Dict[str, Any]) -> None:
         )
         session_data["format"] = format_option
     
-    # Code editor
+    # Editor info bar
+    line_count = len(current_content.split('\n')) if current_content else 0
+    char_count = len(current_content)
+    
+    st.markdown(
+        f"""
+        <div class="editor-header">
+            <div class="editor-title">
+                {format_option.upper()} Editor
+            </div>
+            <div class="editor-info">
+                Lines: {line_count} | Characters: {char_count}
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True
+    )
+    
+    # Code editor with enhanced styling
     updated_content = st.text_area(
         "Contract Content",
         value=current_content,
         height=600,
         key="code_editor",
-        label_visibility="collapsed"
+        label_visibility="collapsed",
+        placeholder="# Start typing your ODCS DataContract here...\n# Use YAML or JSON format"
     )
     
     # Update session if changed
