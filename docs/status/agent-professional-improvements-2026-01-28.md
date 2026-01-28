@@ -6,10 +6,11 @@
 
 ## Summary
 
-Implemented three major improvements to the ODCS Agent system:
+Implemented four major improvements to the ODCS Agent system:
 1. Professional tone with reduced emoji usage
 2. Verified and documented agent-editor integration
 3. Implemented approval/rejection system for agent-proposed changes
+4. Fixed duplicate tool usage messages in streaming responses
 
 ## Changes Implemented
 
@@ -99,6 +100,42 @@ Streaming Response → Approval UI → User Accepts → Editor Updated
 
 **Impact**: Users have full control over agent modifications, preventing unwanted changes.
 
+### 4. Fixed Duplicate Tool Usage Messages ✅
+
+**Problem**: During streaming responses, the same tool message appeared multiple times, creating visual noise.
+
+**Example of Bug**:
+```
+⏳ Preparing editor update...
+⏳ Preparing editor update...
+⏳ Preparing editor update...
+[repeated 100+ times]
+```
+
+**Root Cause**: Each streaming event was appending the same tool message without checking for duplicates.
+
+**Solution**: Added `current_tool` tracking variable to prevent duplicate messages.
+
+**Implementation**:
+```python
+# Track current tool to avoid duplicates
+current_tool = None
+
+# Only add tool message if it's different from current tool
+if tool_name != current_tool:
+    current_tool = tool_name
+    tool_display = _get_tool_display_name(tool_name)
+    
+    # Mark previous tool as complete
+    if thoughts and thoughts[-1].startswith("⏳"):
+        thoughts[-1] = thoughts[-1].replace("⏳", "✓")
+    
+    # Add new tool
+    thoughts.append(f"⏳ {tool_display}...")
+```
+
+**Impact**: Clean, readable streaming output with proper tool progression indicators.
+
 ## Files Modified
 
 ### New Files
@@ -114,6 +151,7 @@ Streaming Response → Approval UI → User Accepts → Editor Updated
   - Modified `_handle_streaming_response()` to show approval UI
   - Modified `_handle_non_streaming_response()` to show approval UI
   - Reduced emoji usage in tool display names
+  - Fixed duplicate tool usage messages with `current_tool` tracking
 
 ## Technical Details
 
@@ -172,6 +210,8 @@ Tested manually on http://localhost:8501:
 - ✅ Reject button preserves original content
 - ✅ Diff preview shows changes clearly
 - ✅ No unwanted automatic modifications
+- ✅ No duplicate tool usage messages during streaming
+- ✅ Tool completion markers (✓) work correctly
 
 ## User Experience Improvements
 
@@ -188,6 +228,7 @@ Tested manually on http://localhost:8501:
 - Changes require explicit user approval
 - Clear Accept/Reject workflow
 - Transparent modification process with diff preview
+- Clean streaming output without duplicate messages
 
 ## Configuration
 
@@ -217,16 +258,17 @@ Potential future enhancements:
 
 ## Metrics
 
-- **Time Spent**: ~2 hours
-- **Lines Added**: ~150 lines
-- **Lines Modified**: ~100 lines
+- **Time Spent**: ~2.5 hours
+- **Lines Added**: ~170 lines
+- **Lines Modified**: ~110 lines
 - **Files Created**: 1 new file
 - **Files Modified**: 2 files
-- **User Impact**: High (professional appearance, user control)
+- **Bugs Fixed**: 1 (duplicate tool messages)
+- **User Impact**: High (professional appearance, user control, clean UX)
 - **Technical Debt**: None
 
 ## Conclusion
 
-Successfully implemented professional improvements to the ODCS Agent system. The agent now maintains a professional tone suitable for enterprise environments, provides clear verification of editor integration, and gives users full control over proposed modifications through an intuitive approval system.
+Successfully implemented professional improvements to the ODCS Agent system. The agent now maintains a professional tone suitable for enterprise environments, provides clear verification of editor integration, and gives users full control over proposed modifications through an intuitive approval system. Additionally, fixed a streaming bug that caused duplicate tool messages, resulting in a cleaner and more polished user experience.
 
-Users can now confidently use the agent knowing they have final approval over all changes, while benefiting from a more professional and focused interaction style.
+Users can now confidently use the agent knowing they have final approval over all changes, while benefiting from a more professional and focused interaction style with clean, readable streaming output.
