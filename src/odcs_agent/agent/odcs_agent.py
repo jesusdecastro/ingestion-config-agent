@@ -149,6 +149,9 @@ class ODCSAgent:
         """
         Validates a DataContract against ODCS specification using Pydantic models.
         
+        CRITICAL: Always use this tool before proposing any ODCS contract to the user.
+        This ensures the contract is valid and follows all ODCS rules.
+        
         Args:
             contract_data: Dictionary containing DataContract sections
             
@@ -163,24 +166,53 @@ class ODCSAgent:
                     "suggestions": ["Initialize validator before validation"]
                 }
 
-            # Create validator instance from contract data
-            validator_instance = DataContractValidator(**contract_data)
-            result = validator_instance.validate_full()
-
-            return {
-                "is_valid": result.is_valid,
-                "errors": [
-                    {
-                        "field": error.field,
-                        "message": error.message,
-                        "expected_type": error.expected_type,
-                        "current_value": error.current_value,
-                    }
-                    for error in result.errors
-                ],
-                "warnings": result.warnings,
-                "suggestions": self._generate_validation_suggestions(result),
-            }
+            # Validate using Pydantic models
+            from ..models.validators import DataContractValidator as PydanticValidator
+            
+            try:
+                # Create Pydantic validator instance
+                pydantic_validator = PydanticValidator(**contract_data)
+                
+                # Perform full validation
+                result = pydantic_validator.validate_full()
+                
+                return {
+                    "is_valid": result.is_valid,
+                    "errors": [
+                        {
+                            "field": error.field,
+                            "message": error.message,
+                            "expected_type": error.expected_type,
+                            "current_value": str(error.current_value)[:100],  # Limit length
+                        }
+                        for error in result.errors
+                    ],
+                    "warnings": [
+                        {
+                            "field": warning.field,
+                            "message": warning.message,
+                        }
+                        for warning in result.warnings
+                    ],
+                    "suggestions": self._generate_validation_suggestions(result),
+                    "validation_metadata": result.validation_metadata,
+                }
+            
+            except Exception as pydantic_error:
+                # Pydantic validation failed - extract detailed errors
+                error_details = self._extract_pydantic_errors(pydantic_error)
+                
+                return {
+                    "is_valid": False,
+                    "errors": error_details,
+                    "warnings": [],
+                    "suggestions": [
+                        "Fix the validation errors listed above",
+                        "Ensure all required fields are present",
+                        "Check that field types match the ODCS specification"
+                    ],
+                    "pydantic_error": str(pydantic_error)[:500]  # Include raw error
+                }
 
         except Exception as e:
             logger.error("Validation error: %s", e)
@@ -189,6 +221,36 @@ class ODCSAgent:
                 "error": str(e),
                 "suggestions": ["Check data format and required fields"]
             }
+    
+    def _extract_pydantic_errors(self, error: Exception) -> list:
+        """
+        Extract detailed error information from Pydantic validation errors.
+        
+        :param error: Pydantic validation exception
+        :returns: List of error dictionaries
+        """
+        from pydantic import ValidationError
+        
+        errors = []
+        
+        if isinstance(error, ValidationError):
+            for err in error.errors():
+                field_path = " -> ".join(str(loc) for loc in err['loc'])
+                errors.append({
+                    "field": field_path,
+                    "message": err['msg'],
+                    "error_type": err['type'],
+                    "current_value": str(err.get('input', 'N/A'))[:100]
+                })
+        else:
+            errors.append({
+                "field": "general",
+                "message": str(error),
+                "error_type": "unknown",
+                "current_value": "N/A"
+            })
+        
+        return errors
 
     @tool
     def _update_editor_content_tool(

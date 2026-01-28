@@ -379,83 +379,117 @@ def _render_editor_section(session_data: Dict[str, Any]) -> None:
 
 
 def _render_validation(content: str, format_type: str) -> None:
-    """Render validation results."""
+    """Render comprehensive validation results (JSON/YAML + Pydantic)."""
     if not content.strip():
         st.info("Editor is empty")
         return
     
+    validation_steps = []
+    
+    # Step 1: Parse JSON/YAML
+    st.markdown("**Step 1: Format Validation**")
     try:
-        # Parse content
         if format_type == "yaml":
             data = yaml.safe_load(content)
+            st.success(f"✅ Valid {format_type.upper()} format")
+            validation_steps.append(("format", True, None))
         else:
             data = json.loads(content)
+            st.success(f"✅ Valid {format_type.upper()} format")
+            validation_steps.append(("format", True, None))
         
         if not data:
-            st.warning("Content is empty")
+            st.warning("Content is empty after parsing")
             return
-        
-        # Validate structure
-        errors, warnings = _validate_structure(data)
-        
-        # Display results
-        if not errors and not warnings:
-            st.success("✅ Valid contract")
-        else:
-            if errors:
-                with st.expander(f"❌ {len(errors)} Error(s)", expanded=True):
-                    for error in errors:
-                        st.markdown(f"- **{error['field']}**: {error['message']}")
-            
-            if warnings:
-                with st.expander(f"⚠️ {len(warnings)} Warning(s)"):
-                    for warning in warnings:
-                        st.markdown(f"- **{warning['field']}**: {warning['message']}")
     
     except yaml.YAMLError as e:
-        st.error(f"YAML parsing error: {e}")
+        st.error(f"❌ YAML parsing error: {e}")
+        validation_steps.append(("format", False, str(e)))
+        return
     except json.JSONDecodeError as e:
-        st.error(f"JSON parsing error: {e}")
+        st.error(f"❌ JSON parsing error: {e}")
+        validation_steps.append(("format", False, str(e)))
+        return
     except Exception as e:
-        st.error(f"Validation error: {e}")
-
-
-def _validate_structure(data: Dict[str, Any]) -> tuple:
-    """Validate contract structure."""
-    errors = []
-    warnings = []
+        st.error(f"❌ Parsing error: {e}")
+        validation_steps.append(("format", False, str(e)))
+        return
     
-    # Check required fields
-    required = ["apiVersion", "kind", "metadata"]
-    for field in required:
-        if field not in data:
-            errors.append({
-                "field": field,
-                "message": "Required field missing"
-            })
+    st.markdown("")  # Spacing
     
-    # Check metadata
-    if "metadata" in data:
-        metadata = data["metadata"]
-        required_metadata = ["id", "version", "owner"]
-        for field in required_metadata:
-            if field not in metadata:
-                errors.append({
-                    "field": f"metadata.{field}",
-                    "message": "Required metadata field missing"
-                })
+    # Step 2: Pydantic Validation
+    st.markdown("**Step 2: ODCS Schema Validation (Pydantic)**")
     
-    # Check optional sections
-    optional = ["scheduling", "source", "target", "ingestion"]
-    missing = [s for s in optional if s not in data]
+    try:
+        from ...models.validators import DataContractValidator
+        
+        # Create validator and validate
+        validator = DataContractValidator(**data)
+        result = validator.validate_full()
+        
+        if result.is_valid:
+            st.success("✅ Valid ODCS DataContract")
+            validation_steps.append(("pydantic", True, None))
+            
+            # Show warnings if any
+            if result.warnings:
+                with st.expander(f"⚠️ {len(result.warnings)} Warning(s)"):
+                    for warning in result.warnings:
+                        st.markdown(f"- **{warning.field}**: {warning.message}")
+        else:
+            st.error(f"❌ {len(result.errors)} Validation Error(s)")
+            validation_steps.append(("pydantic", False, result.errors))
+            
+            # Show detailed errors
+            with st.expander("Error Details", expanded=True):
+                for error in result.errors:
+                    st.markdown(f"""
+**Field**: `{error.field}`  
+**Error**: {error.message}  
+**Expected**: {error.expected_type}  
+**Current**: {str(error.current_value)[:100]}
+                    """)
+            
+            # Show warnings if any
+            if result.warnings:
+                with st.expander(f"⚠️ {len(result.warnings)} Warning(s)"):
+                    for warning in result.warnings:
+                        st.markdown(f"- **{warning.field}**: {warning.message}")
     
-    if missing:
-        warnings.append({
-            "field": "sections",
-            "message": f"Optional sections missing: {', '.join(missing)}"
-        })
+    except Exception as e:
+        # Pydantic validation error - extract details
+        st.error("❌ Pydantic Validation Failed")
+        validation_steps.append(("pydantic", False, str(e)))
+        
+        from pydantic import ValidationError
+        
+        if isinstance(e, ValidationError):
+            with st.expander("Pydantic Error Details", expanded=True):
+                for err in e.errors():
+                    field_path = " → ".join(str(loc) for loc in err['loc'])
+                    st.markdown(f"""
+**Field**: `{field_path}`  
+**Error**: {err['msg']}  
+**Type**: {err['type']}  
+**Input**: {str(err.get('input', 'N/A'))[:100]}
+                    """)
+        else:
+            with st.expander("Error Details", expanded=True):
+                st.code(str(e))
     
-    return errors, warnings
+    st.markdown("")  # Spacing
+    
+    # Summary
+    st.markdown("**Validation Summary**")
+    format_ok = validation_steps[0][1] if len(validation_steps) > 0 else False
+    pydantic_ok = validation_steps[1][1] if len(validation_steps) > 1 else False
+    
+    if format_ok and pydantic_ok:
+        st.success("🎉 Contract is valid and ready to use!")
+    elif format_ok and not pydantic_ok:
+        st.warning("Format is valid but ODCS schema validation failed. Fix the errors above.")
+    else:
+        st.error("Validation failed. Fix the errors above.")
 
 
 def _convert_format(content: str, from_format: str, to_format: str) -> str:
