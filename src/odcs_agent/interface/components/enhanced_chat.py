@@ -5,7 +5,10 @@ Implements scrollable message window, proper message bubbles, typing indicators,
 and modern chat UX patterns.
 """
 
+import asyncio
+import html
 import logging
+import re
 from datetime import datetime
 from typing import Any, Dict
 
@@ -310,8 +313,31 @@ def _render_input_area(
     agent: Any,
     agent_status: str
 ) -> None:
-    """Render input area with send button."""
+    """Render input area with send button and advanced features."""
     disabled = agent_status != "ready"
+    
+    # Show regenerate button if there's a last message
+    chat_history = session_data.get("chat_history", [])
+    if len(chat_history) >= 2 and chat_history[-1]["role"] == "assistant":
+        col1, col2 = st.columns([4, 1])
+        with col2:
+            if st.button("🔄 Regenerate", use_container_width=True, disabled=disabled):
+                # Remove last assistant message and regenerate
+                last_user_msg = None
+                for i in range(len(chat_history) - 1, -1, -1):
+                    if chat_history[i]["role"] == "user":
+                        last_user_msg = chat_history[i]["content"]
+                        break
+                
+                if last_user_msg:
+                    # Remove last assistant message
+                    chat_history.pop()
+                    # Trigger regeneration
+                    st.session_state.regenerate_message = last_user_msg
+                    st.rerun()
+    
+    # Check for regeneration request
+    regenerate_msg = st.session_state.pop("regenerate_message", None)
     
     with st.form(key="chat_form_enhanced", clear_on_submit=True):
         user_input = st.text_area(
@@ -322,18 +348,19 @@ def _render_input_area(
                 else "Connecting to AI..."
             ),
             disabled=disabled,
-            label_visibility="collapsed"
+            label_visibility="collapsed",
+            value=regenerate_msg or ""
         )
         
-        col1, col2 = st.columns([4, 1])
-        with col2:
+        col1, col2, col3 = st.columns([3, 1, 1])
+        with col1:
             submitted = st.form_submit_button(
                 "Send",
                 type="primary",
                 use_container_width=True,
                 disabled=disabled
             )
-        with col1:
+        with col2:
             if st.form_submit_button(
                 "Clear History",
                 use_container_width=True,
@@ -341,10 +368,64 @@ def _render_input_area(
             ):
                 session_data["chat_history"] = []
                 st.rerun()
+        with col3:
+            # Settings button (placeholder for future)
+            if st.form_submit_button(
+                "⚙️",
+                use_container_width=True,
+                disabled=disabled,
+                help="Chat settings"
+            ):
+                st.session_state.show_chat_settings = True
         
         if submitted and user_input.strip():
             _handle_chat_message(user_input, session_data, agent)
             st.rerun()
+    
+    # Show chat settings if requested
+    if st.session_state.get("show_chat_settings"):
+        with st.expander("⚙️ Chat Settings", expanded=True):
+            st.markdown("### Chat Preferences")
+            
+            # Language preference
+            language_pref = st.selectbox(
+                "Preferred Language",
+                options=["Auto-detect", "English", "Español", "Français"],
+                index=0,
+                help="Choose your preferred language for AI responses"
+            )
+            
+            # Thought process visibility
+            show_thoughts = st.checkbox(
+                "Show thinking process",
+                value=True,
+                help="Display what the AI is doing while processing your request"
+            )
+            
+            # Response style
+            response_style = st.selectbox(
+                "Response Style",
+                options=["Balanced", "Concise", "Detailed"],
+                index=0,
+                help="How verbose should the AI responses be?"
+            )
+            
+            # Save settings
+            col1, col2 = st.columns(2)
+            with col1:
+                if st.button("Save Settings", type="primary", use_container_width=True):
+                    # Save to session state
+                    st.session_state.chat_language = language_pref
+                    st.session_state.chat_show_thoughts = show_thoughts
+                    st.session_state.chat_response_style = response_style
+                    st.session_state.show_chat_settings = False
+                    st.success("Settings saved!")
+                    st.rerun()
+            
+            with col2:
+                if st.button("Cancel", use_container_width=True):
+                    st.session_state.show_chat_settings = False
+                    st.rerun()
 
 
 def _handle_chat_message(
@@ -408,7 +489,7 @@ async def _stream_agent_response(
     response_placeholder: Any,
     thought_placeholder: Any
 ) -> None:
-    """Stream agent response with thought process visualization."""
+    """Stream agent response with enhanced thought process visualization."""
     current_content = session_data.get("content", "")
     context = {
         "datacontract": current_content,
@@ -419,42 +500,38 @@ async def _stream_agent_response(
     
     full_response = ""
     thoughts = []
+    current_tool = None
     modified_content = None
     modification_reason = None
+    show_thoughts = True
     
     try:
         async for event in agent.process_user_input_stream(message, context):
-            # Handle tool usage (thought process)
+            # Handle tool usage start (thought process)
             if "current_tool_use" in event and event["current_tool_use"].get("name"):
                 tool_name = event["current_tool_use"].get("name")
+                
+                # Mark previous tool as complete
+                if current_tool and thoughts:
+                    thoughts[-1] = thoughts[-1].replace("⏳", "✓").replace("🔄", "✓")
+                
+                # Add new tool
                 tool_display = {
-                    "_validate_datacontract_tool": "Validating contract",
-                    "_search_odcs_documentation_tool": "Searching documentation",
-                    "_update_editor_content_tool": "Updating editor",
-                    "_load_template_tool": "Loading template",
-                    "_suggest_field_values_tool": "Suggesting values",
-                    "_analyze_section_tool": "Analyzing section",
-                }.get(tool_name, f"Using {tool_name}")
+                    "_validate_datacontract_tool": "🔍 Validating contract",
+                    "_search_odcs_documentation_tool": "📚 Searching documentation",
+                    "_update_editor_content_tool": "✏️ Updating editor",
+                    "_load_template_tool": "📋 Loading template",
+                    "_suggest_field_values_tool": "💡 Suggesting values",
+                    "_analyze_section_tool": "📊 Analyzing section",
+                }.get(tool_name, f"🔧 Using {tool_name}")
                 
                 thoughts.append(f"⏳ {tool_display}...")
+                current_tool = tool_name
                 
-                # Show thoughts
-                thought_placeholder.markdown(
-                    f"""
-                    <div style="
-                        background-color: #f8f9fa;
-                        border-left: 3px solid #667eea;
-                        padding: 8px 12px;
-                        border-radius: 4px;
-                        margin-bottom: 8px;
-                        font-size: 0.85rem;
-                        color: #666;
-                    ">
-                        {'<br>'.join(thoughts)}
-                    </div>
-                    """,
-                    unsafe_allow_html=True
-                )
+                # Show thoughts in collapsible section
+                if show_thoughts:
+                    thought_html = _build_thought_process_html(thoughts, expanded=True)
+                    thought_placeholder.markdown(thought_html, unsafe_allow_html=True)
             
             # Handle text streaming
             if "data" in event:
@@ -464,25 +541,11 @@ async def _stream_agent_response(
             
             # Handle completion
             if event.get("type") == "complete":
-                # Mark last thought as complete
+                # Mark last tool as complete
                 if thoughts:
-                    thoughts[-1] = thoughts[-1].replace("⏳", "✓")
-                    thought_placeholder.markdown(
-                        f"""
-                        <div style="
-                            background-color: #f8f9fa;
-                            border-left: 3px solid #28a745;
-                            padding: 8px 12px;
-                            border-radius: 4px;
-                            margin-bottom: 8px;
-                            font-size: 0.85rem;
-                            color: #666;
-                        ">
-                            {'<br>'.join(thoughts)}
-                        </div>
-                        """,
-                        unsafe_allow_html=True
-                    )
+                    thoughts[-1] = thoughts[-1].replace("⏳", "✓").replace("🔄", "✓")
+                    thought_html = _build_thought_process_html(thoughts, expanded=False)
+                    thought_placeholder.markdown(thought_html, unsafe_allow_html=True)
                 
                 # Get modified content if available
                 if event.get("modified_content"):
@@ -492,14 +555,20 @@ async def _stream_agent_response(
             # Handle errors
             if event.get("type") == "error":
                 full_response = event.get("message", "An error occurred")
+                if thoughts:
+                    thoughts.append("❌ Error occurred")
+                    thought_html = _build_thought_process_html(thoughts, expanded=True)
+                    thought_placeholder.markdown(thought_html, unsafe_allow_html=True)
                 break
         
         # Remove cursor from final response
         response_placeholder.markdown(full_response)
         
-        # Clear thoughts after 2 seconds
-        await asyncio.sleep(2)
-        thought_placeholder.empty()
+        # Collapse thoughts after 3 seconds
+        if thoughts:
+            await asyncio.sleep(3)
+            thought_html = _build_thought_process_html(thoughts, expanded=False)
+            thought_placeholder.markdown(thought_html, unsafe_allow_html=True)
         
         # Update editor if content was modified
         if modified_content:
@@ -522,6 +591,65 @@ async def _stream_agent_response(
             "content": f"Error: {str(e)}",
             "timestamp": datetime.now().isoformat()
         })
+
+
+def _build_thought_process_html(thoughts: list[str], expanded: bool = True) -> str:
+    """Build HTML for thought process visualization with collapsible design."""
+    if not thoughts:
+        return ""
+    
+    # Count completed vs in-progress
+    completed = sum(1 for t in thoughts if "✓" in t)
+    total = len(thoughts)
+    in_progress = any("⏳" in t or "🔄" in t for t in thoughts)
+    
+    # Determine border color
+    if in_progress:
+        border_color = "#667eea"  # Purple for in-progress
+        bg_color = "#f8f9fa"
+    elif completed == total:
+        border_color = "#28a745"  # Green for complete
+        bg_color = "#f0f8f4"
+    else:
+        border_color = "#dc3545"  # Red for errors
+        bg_color = "#fef5f5"
+    
+    # Build thoughts list
+    thoughts_html = "<br>".join(thoughts)
+    
+    # Collapsible design
+    toggle_text = "▼ Thinking process" if expanded else "▶ Thinking process"
+    
+    return f"""
+    <div style="margin-bottom: 12px;">
+        <details {"open" if expanded else ""}>
+            <summary style="
+                cursor: pointer;
+                padding: 8px 12px;
+                background-color: {bg_color};
+                border-left: 3px solid {border_color};
+                border-radius: 4px;
+                font-size: 0.85rem;
+                font-weight: 500;
+                color: #495057;
+                user-select: none;
+            ">
+                {toggle_text} ({completed}/{total} steps)
+            </summary>
+            <div style="
+                padding: 12px;
+                background-color: {bg_color};
+                border-left: 3px solid {border_color};
+                border-radius: 0 0 4px 4px;
+                font-size: 0.85rem;
+                color: #666;
+                margin-top: -4px;
+            ">
+                {thoughts_html}
+            </div>
+        </details>
+    </div>
+    """
 
 
 def _handle_chat_message_fallback(
