@@ -143,14 +143,24 @@ class ODCSIDEApp:
             st.error(f"Application error: {e}")
 
     def _apply_custom_css(self) -> None:
-        """Apply custom CSS for professional IDE styling."""
+        """Apply custom CSS for professional IDE styling with Santander branding."""
         st.markdown(
             """
             <style>
-            /* Main container */
+            /* Santander Brand Colors */
+            :root {
+                --santander-red: #EC0000;
+                --santander-dark-red: #C00000;
+                --santander-white: #FFFFFF;
+                --santander-gray: #F5F5F5;
+            }
+
+            /* Main container - compact */
             .main .block-container {
-                padding-top: 0.5rem;
-                padding-bottom: 1rem;
+                padding-top: 0rem;
+                padding-bottom: 0.5rem;
+                padding-left: 1rem;
+                padding-right: 1rem;
                 max-width: 100%;
             }
 
@@ -159,115 +169,208 @@ class ODCSIDEApp:
             footer {visibility: hidden;}
             header {visibility: hidden;}
 
-            /* Editor styling */
+            /* Enhanced code editor with Santander accent */
             .stTextArea textarea {
-                font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
-                font-size: 14px;
-                line-height: 1.6;
-                background-color: #1e1e1e;
-                color: #d4d4d4;
-                border: 1px solid #3c3c3c;
-                border-radius: 4px;
+                font-family: 'Fira Code', 'Consolas', 'Monaco', 'Courier New', monospace !important;
+                font-size: 13px !important;
+                line-height: 1.5 !important;
+                background-color: #1e1e1e !important;
+                color: #d4d4d4 !important;
+                border: 1px solid #3c3c3c !important;
+                border-radius: 6px !important;
+                padding: 12px !important;
+                tab-size: 2;
             }
 
-            /* Button styling */
+            .stTextArea textarea::placeholder {
+                color: #6c757d !important;
+                opacity: 0.8 !important;
+            }
+
+            .stTextArea textarea:focus {
+                border-color: var(--santander-red) !important;
+                box-shadow: 0 0 0 2px rgba(236, 0, 0, 0.15) !important;
+                outline: none !important;
+            }
+
+            /* Scrollbar for editor */
+            .stTextArea textarea::-webkit-scrollbar {
+                width: 10px;
+                height: 10px;
+            }
+
+            .stTextArea textarea::-webkit-scrollbar-track {
+                background: #1e1e1e;
+            }
+
+            .stTextArea textarea::-webkit-scrollbar-thumb {
+                background: #424242;
+                border-radius: 5px;
+            }
+
+            .stTextArea textarea::-webkit-scrollbar-thumb:hover {
+                background: var(--santander-red);
+            }
+
+            /* Button styling with Santander colors */
             .stButton > button {
-                border-radius: 6px;
+                border-radius: 4px;
                 font-weight: 500;
+                font-size: 0.85rem;
                 transition: all 0.2s ease;
                 border: 1px solid #ddd;
-                padding: 0.5rem 1rem;
+                padding: 0.4rem 0.8rem;
+                height: 2.5rem;
             }
 
             .stButton > button:hover {
                 transform: translateY(-1px);
-                box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+                box-shadow: 0 2px 6px rgba(0,0,0,0.12);
+                border-color: var(--santander-red);
             }
 
-            /* Primary button */
+            /* Primary button with Santander red */
             .stButton>button[kind="primary"] {
-                background-color: #0066cc;
-                border-color: #0066cc;
+                background-color: var(--santander-red);
+                border-color: var(--santander-red);
                 color: white;
             }
 
             .stButton>button[kind="primary"]:hover {
-                background-color: #0052a3;
-                border-color: #0052a3;
+                background-color: var(--santander-dark-red);
+                border-color: var(--santander-dark-red);
             }
 
-            /* Form styling */
+            /* Form styling - compact */
             .stForm {
                 border: none;
                 padding: 0;
             }
 
-            /* Metrics */
+            /* Metrics - compact */
             [data-testid="stMetricValue"] {
-                font-size: 1.5rem;
+                font-size: 1.2rem;
                 font-weight: 600;
+                color: var(--santander-red);
             }
 
             [data-testid="stMetricLabel"] {
-                font-size: 0.875rem;
+                font-size: 0.75rem;
                 color: #666;
+                display: none;
             }
 
-            /* Selectbox */
+            /* Selectbox - compact */
             .stSelectbox {
                 margin-bottom: 0;
             }
 
-            /* Expander */
-            .streamlit-expanderHeader {
-                font-weight: 500;
-                border-radius: 4px;
-                background-color: #f8f9fa;
+            .stSelectbox > div > div {
+                font-size: 0.85rem;
+                padding: 0.4rem 0.8rem;
             }
 
-            /* Success/Error messages */
+            /* Success/Error messages - compact */
             .stSuccess, .stError, .stWarning, .stInfo {
-                border-radius: 6px;
-                padding: 0.75rem 1rem;
-                border-left: 4px solid;
+                border-radius: 4px;
+                padding: 0.5rem 0.75rem;
+                border-left: 3px solid;
+                font-size: 0.85rem;
             }
 
             .stSuccess {
                 border-left-color: #28a745;
+                background-color: #d4edda;
             }
 
             .stError {
-                border-left-color: #dc3545;
+                border-left-color: var(--santander-red);
+                background-color: #f8d7da;
             }
 
             .stWarning {
                 border-left-color: #ffc107;
+                background-color: #fff3cd;
             }
 
             .stInfo {
                 border-left-color: #17a2b8;
+                background-color: #d1ecf1;
             }
 
-            /* Divider */
+            /* Divider - minimal */
             hr {
-                margin: 1.5rem 0;
+                margin: 0.75rem 0;
                 border: none;
                 border-top: 1px solid #e0e0e0;
             }
 
-            /* Caption */
+            /* Caption - compact */
             .stCaption {
                 color: #666;
-                font-size: 0.875rem;
+                font-size: 0.75rem;
+                margin-top: 0.25rem;
             }
 
-            /* Toolbar styling */
-            .toolbar-container {
+            /* Chat container - compact */
+            .stChatMessage {
+                padding: 0.5rem;
+                margin-bottom: 0.5rem;
+            }
+
+            /* Column gaps - minimal */
+            [data-testid="column"] {
+                padding: 0 0.25rem;
+            }
+
+            /* Expander - compact */
+            .streamlit-expanderHeader {
+                font-weight: 500;
+                font-size: 0.9rem;
+                border-radius: 4px;
                 background-color: #f8f9fa;
-                padding: 1rem;
-                border-radius: 8px;
-                margin-bottom: 1rem;
-                border: 1px solid #e0e0e0;
+                padding: 0.5rem 0.75rem;
+            }
+
+            /* Text input - compact */
+            .stTextInput > div > div > input {
+                font-size: 0.85rem;
+                padding: 0.4rem 0.8rem;
+                height: 2.5rem;
+            }
+
+            /* Markdown headings - compact */
+            .main h1 {
+                font-size: 1.8rem;
+                margin-top: 0.5rem;
+                margin-bottom: 0.5rem;
+            }
+
+            .main h2 {
+                font-size: 1.4rem;
+                margin-top: 0.5rem;
+                margin-bottom: 0.5rem;
+            }
+
+            .main h3 {
+                font-size: 1.1rem;
+                margin-top: 0.5rem;
+                margin-bottom: 0.5rem;
+                color: var(--santander-red);
+            }
+
+            /* Remove extra spacing */
+            .element-container {
+                margin-bottom: 0.5rem;
+            }
+
+            /* Compact chat input */
+            .stChatInput {
+                margin-top: 0.5rem;
+            }
+
+            .stChatInput > div {
+                padding: 0.5rem;
             }
             </style>
             """,

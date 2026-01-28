@@ -101,7 +101,7 @@ def render_professional_ide(
     agent_status: str
 ) -> Optional[Dict[str, Any]]:
     """
-    Render professional IDE with editor and chat.
+    Render professional IDE with compact Santander-branded layout.
 
     :param session_data: Current session data
     :param agent: AI agent instance
@@ -113,13 +113,13 @@ def render_professional_ide(
         _render_agent_loading_animation()
         return None
     
-    # Top toolbar
-    action = _render_toolbar(session_data)
+    # Santander-branded header (compact)
+    action = _render_santander_header(session_data)
     if action:
         return action
     
-    # Main layout: editor (65%) + chat (35%)
-    editor_col, chat_col = st.columns([65, 35], gap="large")
+    # Main layout: editor (60%) + chat (40%) - no gap for compact design
+    editor_col, chat_col = st.columns([60, 40], gap="small")
     
     with editor_col:
         _render_editor_section(session_data)
@@ -130,187 +130,121 @@ def render_professional_ide(
     return None
 
 
-def _render_toolbar(session_data: Dict[str, Any]) -> Optional[Dict[str, Any]]:
-    """Render top toolbar with session info and actions."""
-    # Elegant header container
+def _render_santander_header(session_data: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    """Render compact Santander-branded header with session management."""
+    # Santander header with corporate colors
     st.markdown(
         """
         <div style="
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            padding: 1.5rem;
-            border-radius: 8px;
-            margin-bottom: 1.5rem;
-            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            background: linear-gradient(90deg, #EC0000 0%, #C00000 100%);
+            padding: 0.75rem 1.5rem;
+            margin: -1rem -1rem 1rem -1rem;
+            box-shadow: 0 2px 8px rgba(236, 0, 0, 0.2);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
         ">
-            <div style="color: white; font-size: 1.5rem; font-weight: 600;">
-                ODCS IDE
-            </div>
-            <div style="color: rgba(255,255,255,0.9); font-size: 0.9rem; margin-top: 0.25rem;">
-                Professional DataContract Development Environment
+            <div style="display: flex; align-items: center; gap: 1rem;">
+                <div style="
+                    color: white;
+                    font-size: 1.4rem;
+                    font-weight: 700;
+                    letter-spacing: 0.5px;
+                ">
+                    ODCS IDE
+                </div>
+                <div style="
+                    color: rgba(255,255,255,0.85);
+                    font-size: 0.85rem;
+                    border-left: 2px solid rgba(255,255,255,0.3);
+                    padding-left: 1rem;
+                ">
+                    DataContract Development
+                </div>
             </div>
         </div>
         """,
         unsafe_allow_html=True
     )
     
-    # Session info and actions bar
-    col1, col2, col3, col4, col5, col6 = st.columns([3, 1, 1, 1, 1, 1])
+    # Compact session info and actions bar
+    col1, col2, col3, col4, col5, col6, col7 = st.columns([4, 1, 1, 1, 1, 1, 1])
     
     with col1:
         session_name = session_data.get("name", "Untitled")
-        st.markdown(f"**{session_name}**")
         last_saved = session_data.get("last_saved", "Never")
-        st.caption(f"Last saved: {last_saved}")
+        st.markdown(
+            f"""<div style="padding: 0.25rem 0;">
+                <div style="font-weight: 600; font-size: 0.95rem;">{session_name}</div>
+                <div style="font-size: 0.75rem; color: #666;">Last saved: {last_saved}</div>
+            </div>""",
+            unsafe_allow_html=True
+        )
     
     with col2:
         completion = session_data.get("completion_percentage", 0)
-        st.metric("Progress", f"{completion}%")
+        st.metric("Progress", f"{completion}%", label_visibility="collapsed")
     
     with col3:
-        if st.button("Save", use_container_width=True, key="save_btn"):
+        if st.button("💾 Save", use_container_width=True, key="save_btn"):
             st.session_state.manual_save = True
     
     with col4:
-        if st.button("Export", use_container_width=True, key="export_btn"):
+        if st.button("📤 Export", use_container_width=True, key="export_btn"):
             st.session_state.show_export = True
     
     with col5:
-        if st.button("Settings", use_container_width=True, key="settings_btn"):
-            st.session_state.show_settings = True
+        if st.button("✓ Validate", use_container_width=True, key="validate_btn"):
+            st.session_state.trigger_validation = True
     
     with col6:
-        if st.button("Close", use_container_width=True, key="close_btn"):
+        if st.button("⚙️ Settings", use_container_width=True, key="settings_btn"):
+            st.session_state.show_settings = True
+    
+    with col7:
+        if st.button("✕ Close", use_container_width=True, key="close_btn"):
             return {"action": "close_session"}
     
-    st.markdown("---")
+    # Thin divider
+    st.markdown(
+        '<div style="border-top: 1px solid #e0e0e0; margin: 0.5rem 0;"></div>',
+        unsafe_allow_html=True
+    )
     return None
 
 
 def _render_editor_section(session_data: Dict[str, Any]) -> None:
-    """Render editor section with format selector and validation."""
-    # Editor header
-    st.markdown("### Contract Editor")
-    
-    # Format selector and actions
-    col1, col2, col3, col4 = st.columns([2, 2, 1, 1])
+    """Render compact editor section with inline controls."""
+    # Compact editor header with inline controls
+    col1, col2, col3 = st.columns([3, 2, 2])
     
     with col1:
+        st.markdown("**📝 Contract Editor**")
+    
+    with col2:
         current_format = session_data.get("format", "yaml")
         format_option = st.selectbox(
             "Format",
             options=["yaml", "json"],
             index=0 if current_format == "yaml" else 1,
-            key="format_selector"
-        )
-    
-    with col2:
-        live_validation = st.checkbox(
-            "Live Validation",
-            value=st.session_state.get("live_validation", True),
-            key="live_validation_toggle"
+            key="format_selector",
+            label_visibility="collapsed"
         )
     
     with col3:
-        if st.button("Validate", use_container_width=True, key="validate_btn"):
-            st.session_state.trigger_validation = True
-    
-    with col4:
-        if st.button("Format", use_container_width=True, key="format_btn"):
-            st.session_state.trigger_format = True
-    
-    st.markdown("")  # Spacing
-    
-    # Enhanced code editor styling
-    st.markdown(
-        """
-        <style>
-        /* Enhanced code editor */
-        .stTextArea textarea {
-            font-family: 'Fira Code', 'Consolas', 'Monaco', 'Courier New', monospace !important;
-            font-size: 14px !important;
-            line-height: 1.6 !important;
-            background-color: #1e1e1e !important;
-            color: #d4d4d4 !important;
-            border: 1px solid #3c3c3c !important;
-            border-radius: 8px !important;
-            padding: 16px !important;
-            tab-size: 2;
-        }
-
-        /* Fix placeholder visibility */
-        .stTextArea textarea::placeholder {
-            color: #6c757d !important;
-            opacity: 0.8 !important;
-        }
-
-        /* Syntax highlighting colors for dark theme */
-        .stTextArea textarea::selection {
-            background-color: #264f78;
-        }
-
-        /* Line numbers effect with background */
-        .stTextArea {
-            position: relative;
-        }
-
-        .stTextArea textarea:focus {
-            border-color: #667eea !important;
-            box-shadow: 0 0 0 2px rgba(102, 126, 234, 0.2) !important;
-            outline: none !important;
-        }
-
-        /* Scrollbar for editor */
-        .stTextArea textarea::-webkit-scrollbar {
-            width: 12px;
-            height: 12px;
-        }
-
-        .stTextArea textarea::-webkit-scrollbar-track {
-            background: #1e1e1e;
-        }
-
-        .stTextArea textarea::-webkit-scrollbar-thumb {
-            background: #424242;
-            border-radius: 6px;
-        }
-
-        .stTextArea textarea::-webkit-scrollbar-thumb:hover {
-            background: #4e4e4e;
-        }
-
-        /* Editor container */
-        .editor-container {
-            background-color: #1e1e1e;
-            border-radius: 8px;
-            padding: 8px;
-            border: 1px solid #3c3c3c;
-            margin-bottom: 1rem;
-        }
-
-        .editor-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            padding: 8px 12px;
-            background-color: #252526;
-            border-radius: 6px 6px 0 0;
-            margin-bottom: 8px;
-        }
-
-        .editor-title {
-            color: #cccccc;
-            font-size: 0.85rem;
-            font-weight: 500;
-        }
-
-        .editor-info {
-            color: #858585;
-            font-size: 0.75rem;
-        }
-        </style>
-        """,
-        unsafe_allow_html=True
-    )
+        # Editor stats inline
+        line_count = len(session_data.get("content", "").split('\n'))
+        word_count = len(session_data.get("content", "").split())
+        size_bytes = len(session_data.get("content", "").encode('utf-8'))
+        
+        if size_bytes < 1024:
+            size_str = f"{size_bytes}B"
+        elif size_bytes < 1024 * 1024:
+            size_str = f"{size_bytes / 1024:.0f}KB"
+        else:
+            size_str = f"{size_bytes / (1024 * 1024):.1f}MB"
+        
+        st.caption(f"Lines: {line_count} | Words: {word_count} | {size_str}")
     
     # Get current content
     current_content = session_data.get("content", "")
@@ -324,38 +258,11 @@ def _render_editor_section(session_data: Dict[str, Any]) -> None:
         )
         session_data["format"] = format_option
     
-    # Editor info bar with enhanced information
-    line_count = len(current_content.split('\n')) if current_content else 0
-    word_count = len(current_content.split()) if current_content else 0
-
-    # Calculate file size
-    size_bytes = len(current_content.encode('utf-8'))
-    if size_bytes < 1024:
-        size_str = f"{size_bytes} B"
-    elif size_bytes < 1024 * 1024:
-        size_str = f"{size_bytes / 1024:.1f} KB"
-    else:
-        size_str = f"{size_bytes / (1024 * 1024):.1f} MB"
-
-    st.markdown(
-        f"""
-        <div class="editor-header">
-            <div class="editor-title">
-                {format_option.upper()} Editor
-            </div>
-            <div class="editor-info">
-                Lines: {line_count} | Words: {word_count} | Size: {size_str}
-            </div>
-        </div>
-        """,
-        unsafe_allow_html=True
-    )
-    
-    # Code editor with enhanced styling
+    # Compact code editor (increased height for no-scroll experience)
     updated_content = st.text_area(
         "Contract Content",
         value=current_content,
-        height=600,
+        height=650,
         key="code_editor",
         label_visibility="collapsed",
         placeholder="# Start typing your ODCS DataContract here...\n# Use YAML or JSON format"
@@ -366,11 +273,11 @@ def _render_editor_section(session_data: Dict[str, Any]) -> None:
         session_data["content"] = updated_content
         session_data["has_unsaved_changes"] = True
     
-    # Show unsaved indicator
+    # Compact validation status
     if session_data.get("has_unsaved_changes"):
-        st.caption("⚠ Unsaved changes")
+        st.caption("⚠️ Unsaved changes")
     
-    # Validation panel
+    # Validation panel (compact)
     if live_validation or st.session_state.get("trigger_validation"):
         st.markdown("---")
         st.markdown("#### Validation Results")
