@@ -11,7 +11,7 @@ from typing import Any, Dict, Optional
 import streamlit as st
 import yaml
 
-from .enhanced_chat import render_enhanced_chat
+from .native_chat import render_native_chat
 
 logger = logging.getLogger(__name__)
 
@@ -125,7 +125,7 @@ def render_professional_ide(
         _render_editor_section(session_data)
     
     with chat_col:
-        render_enhanced_chat(session_data, agent, agent_status)
+        render_native_chat(session_data, agent, agent_status)
     
     return None
 
