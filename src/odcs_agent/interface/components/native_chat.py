@@ -8,10 +8,33 @@ import asyncio
 import logging
 from datetime import datetime
 from typing import Any, Dict
+import yaml
+import json
 
 import streamlit as st
 
 logger = logging.getLogger(__name__)
+
+
+def _parse_editor_content(content: str, content_format: str) -> Dict[str, Any]:
+    """
+    Parse editor content from YAML/JSON string to dictionary.
+    
+    :param content: Raw content string
+    :param content_format: Format type ('yaml' or 'json')
+    :returns: Parsed dictionary or empty dict if parsing fails
+    """
+    if not content or not content.strip():
+        return {}
+    
+    try:
+        if content_format == "json":
+            return json.loads(content)
+        else:  # yaml
+            return yaml.safe_load(content) or {}
+    except (yaml.YAMLError, json.JSONDecodeError) as e:
+        logger.warning(f"Failed to parse {content_format} content: {e}")
+        return {"_parse_error": str(e), "_raw_content": content}
 
 
 def render_native_chat(
@@ -277,12 +300,18 @@ def _handle_streaming_response(
     agent: Any
 ) -> None:
     """Handle streaming agent response."""
-    # Prepare context
+    # Prepare context with parsed content
     current_content = session_data.get("content", "")
+    content_format = session_data.get("format", "yaml")
+    
+    # Parse YAML/JSON content for agent context
+    parsed_content = _parse_editor_content(current_content, content_format)
+    
     context = {
-        "datacontract": current_content,
+        "datacontract": parsed_content,  # Parsed dict for agent
+        "datacontract_raw": current_content,  # Raw string for reference
         "current_section": session_data.get("current_section"),
-        "format": session_data.get("format", "yaml"),
+        "format": content_format,
         "session_id": session_data.get("id")
     }
 
@@ -386,12 +415,18 @@ def _handle_non_streaming_response(
     agent: Any
 ) -> None:
     """Handle non-streaming agent response."""
-    # Prepare context
+    # Prepare context with parsed content
     current_content = session_data.get("content", "")
+    content_format = session_data.get("format", "yaml")
+    
+    # Parse YAML/JSON content for agent context
+    parsed_content = _parse_editor_content(current_content, content_format)
+    
     context = {
-        "datacontract": current_content,
+        "datacontract": parsed_content,  # Parsed dict for agent
+        "datacontract_raw": current_content,  # Raw string for reference
         "current_section": session_data.get("current_section"),
-        "format": session_data.get("format", "yaml"),
+        "format": content_format,
         "session_id": session_data.get("id")
     }
 

@@ -434,6 +434,9 @@ class ODCSAgent:
             # Update conversation context
             self._update_enhanced_context(context or {})
             
+            # Inject current editor content into system prompt
+            self._inject_editor_context_into_prompt(context or {})
+            
             # Detect language for multi-language support
             detected_language = self._detect_language(user_input)
             if detected_language != getattr(self, '_current_language', 'en'):
@@ -442,6 +445,8 @@ class ODCSAgent:
                 self.agent.system_prompt = self._get_system_prompt_with_language(
                     detected_language
                 )
+                # Re-inject editor context after language change
+                self._inject_editor_context_into_prompt(context or {})
             
             # Analyze user intent
             user_intent = self._analyze_user_intent(user_input)
@@ -525,6 +530,51 @@ class ODCSAgent:
         # Track user progress for intelligent suggestions
         if "completed_sections" in context:
             self._completed_sections = context["completed_sections"]
+
+    def _inject_editor_context_into_prompt(self, context: Dict[str, Any]) -> None:
+        """
+        Inject current editor content into system prompt.
+        
+        This ensures the agent can see and reference the current DataContract.
+        """
+        import yaml
+        
+        # Get current content
+        datacontract = context.get("datacontract", {})
+        content_format = context.get("format", "yaml")
+        
+        # Build editor context section
+        if datacontract and isinstance(datacontract, dict):
+            try:
+                if content_format == "json":
+                    import json
+                    content_str = json.dumps(datacontract, indent=2)
+                else:
+                    content_str = yaml.dump(datacontract, default_flow_style=False)
+                
+                editor_context = f"""
+
+CURRENT EDITOR CONTENT:
+The user is currently working on the following DataContract in the IDE:
+
+```{content_format}
+{content_str}
+```
+
+When the user asks you to modify the contract, use the update_editor_content tool with the complete modified content.
+Always preserve existing fields unless explicitly asked to remove them.
+"""
+            except Exception as e:
+                logger.warning(f"Failed to serialize editor content: {e}")
+                editor_context = "\n\nCURRENT EDITOR CONTENT: (empty or invalid)\n"
+        else:
+            editor_context = "\n\nCURRENT EDITOR CONTENT: (empty)\n"
+        
+        # Append to system prompt
+        base_prompt = self._get_system_prompt_with_language(
+            getattr(self, '_current_language', 'en')
+        )
+        self.agent.system_prompt = base_prompt + editor_context
 
     def _analyze_user_intent(self, user_input: str) -> str:
         """Analyze user input to determine intent for better response routing."""
