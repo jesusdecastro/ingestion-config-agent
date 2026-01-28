@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 import streamlit as st
+import yaml
 
 logger = logging.getLogger(__name__)
 
@@ -211,18 +212,30 @@ def _render_storage_configuration() -> Optional[Dict[str, Any]]:
                             session_id = _create_new_session(session_name, storage_input)
                             if session_id:
                                 st.session_state.show_new_session_form = False
-                                # Open the newly created session directly
-                                st.session_state.open_session = {
-                                    "id": session_id,
-                                    "name": session_name,
-                                    "path": str(Path(storage_input) / "sessions")
-                                }
+                                
                                 # Configure storage if not already done
                                 if not st.session_state.get("storage_configured"):
-                                    st.session_state.storage_path = storage_input
-                                    st.session_state.storage_configured = True
-                                st.success(f"Session '{session_name}' created!")
-                                st.rerun()
+                                    path = Path(storage_input)
+                                    if _setup_storage_path(path):
+                                        st.session_state.storage_path = storage_input
+                                        st.session_state.storage_configured = True
+                                
+                                # Load the newly created session directly
+                                sessions_dir = Path(storage_input) / "sessions"
+                                session_file = sessions_dir / f"{session_id}.json"
+                                
+                                try:
+                                    with open(session_file, encoding="utf-8") as f:
+                                        session_data = json.load(f)
+                                    
+                                    # Set as current session to open IDE directly
+                                    st.session_state.current_session = session_data
+                                    st.success(f"✅ Session '{session_name}' created and opened!")
+                                    st.rerun()
+                                    
+                                except Exception as e:
+                                    logger.error("Failed to load new session: %s", e)
+                                    st.error(f"Session created but failed to open: {e}")
                             else:
                                 st.error("Failed to create session. Please try again.")
                     elif submitted:
@@ -273,40 +286,46 @@ def _render_storage_configuration() -> Optional[Dict[str, Any]]:
 
             # Display sessions in two-column layout with staggered animation
             for idx, session in enumerate(recent_sessions[:5]):
-                col1, col2 = st.columns([1, 1])
+                col1, col2, col3 = st.columns([2, 1, 1])
                 with col1:
                     session_name = session.get('name', 'Untitled')
+                    st.markdown(
+                        f"<div style='padding: 0.5rem 0; font-weight: 500; "
+                        f"font-size: 1rem;'>{session_name}</div>",
+                        unsafe_allow_html=True
+                    )
+                with col2:
+                    # Show progress percentage
+                    progress = session.get('completion_percentage', 0)
+                    st.markdown(
+                        f"<div style='padding: 0.5rem 0; color: #666666; "
+                        f"font-size: 0.9rem; display: flex; align-items: center; "
+                        f"height: 38px;'>Progress<br><strong>{progress}%</strong></div>",
+                        unsafe_allow_html=True
+                    )
+                with col3:
                     if st.button(
-                        session_name,
+                        "Open",
                         key=f"open_{session.get('id', 'unknown')}",
-                        use_container_width=True
+                        use_container_width=True,
+                        type="primary"
                     ):
                         with st.spinner(f"Loading session '{session_name}'..."):
                             st.session_state.open_session = session
                             st.rerun()
-                with col2:
-                    session_path = session.get('path', '')
-                    st.markdown(
-                        f"<div style='padding: 0.5rem 0; color: #999999; "
-                        f"font-size: 0.9rem; display: flex; align-items: center; "
-                        f"height: 38px;'>{session_path}</div>",
-                        unsafe_allow_html=True
-                    )
 
     return None
 
 
 def _create_new_session(session_name: str, workspace_path: str) -> Optional[str]:
     """
-    Create a new ODCS session.
+    Create a new ODCS session with initial content.
 
     :param session_name: Name for the new session
     :param workspace_path: Workspace directory path
     :returns: Session ID if successful, None otherwise
     """
     try:
-        from datetime import datetime
-        
         workspace = Path(workspace_path)
         if not workspace.exists():
             if not _setup_storage_path(workspace):
@@ -319,13 +338,47 @@ def _create_new_session(session_name: str, workspace_path: str) -> Optional[str]
         session_id = f"{datetime.now().strftime('%Y%m%d_%H%M%S')}_{session_name}"
         session_file = sessions_dir / f"{session_id}.json"
         
+        # Create initial ODCS contract content
+        initial_content = {
+            "dataContractSpecification": "1.0.0",
+            "id": session_name.lower().replace(" ", "-"),
+            "info": {
+                "title": session_name,
+                "version": "1.0.0",
+                "description": "ODCS DataContract",
+                "owner": "Data Team",
+                "contact": {
+                    "name": "Data Team",
+                    "email": "data-team@company.com"
+                }
+            },
+            "servers": {},
+            "terms": {},
+            "models": {}
+        }
+        
+        # Convert to YAML
+        content_yaml = yaml.dump(initial_content, default_flow_style=False, sort_keys=False)
+        
+        # Save content file
+        content_file = sessions_dir / f"{session_id}.yaml"
+        with open(content_file, "w", encoding="utf-8") as f:
+            f.write(content_yaml)
+        
+        # Create session metadata
         metadata = {
             "id": session_id,
             "name": session_name,
-            "path": str(sessions_dir),
+            "template": "custom",
             "created": datetime.now().isoformat(),
             "last_modified": datetime.now().isoformat(),
-            "completion_percentage": 0
+            "last_saved": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+            "content": content_yaml,
+            "format": "yaml",
+            "completion_percentage": 15,  # Basic structure created
+            "chat_history": [],
+            "has_unsaved_changes": False,
+            "file_path": str(session_file)
         }
         
         with open(session_file, "w", encoding="utf-8") as f:
@@ -351,6 +404,7 @@ def _get_template_sessions() -> List[Dict[str, Any]]:
             "name": "customer-data-contract",
             "path": "C:\\Users\\jsdecastro\\odcs-workspace\\sessions",
             "last_modified": "2026-01-26T10:30:00",
+            "completion_percentage": 75,
             "is_template": True
         },
         {
@@ -358,6 +412,7 @@ def _get_template_sessions() -> List[Dict[str, Any]]:
             "name": "transaction-streaming-contract",
             "path": "C:\\Users\\jsdecastro\\odcs-workspace\\sessions",
             "last_modified": "2026-01-25T15:45:00",
+            "completion_percentage": 60,
             "is_template": True
         },
         {
@@ -365,6 +420,7 @@ def _get_template_sessions() -> List[Dict[str, Any]]:
             "name": "analytics-batch-contract",
             "path": "C:\\Users\\jsdecastro\\odcs-workspace\\sessions",
             "last_modified": "2026-01-24T09:20:00",
+            "completion_percentage": 45,
             "is_template": True
         },
         {
@@ -372,6 +428,7 @@ def _get_template_sessions() -> List[Dict[str, Any]]:
             "name": "risk-assessment-contract",
             "path": "C:\\Users\\jsdecastro\\odcs-workspace\\sessions",
             "last_modified": "2026-01-23T14:10:00",
+            "completion_percentage": 30,
             "is_template": True
         },
         {
@@ -379,6 +436,7 @@ def _get_template_sessions() -> List[Dict[str, Any]]:
             "name": "compliance-reporting-contract",
             "path": "C:\\Users\\jsdecastro\\odcs-workspace\\sessions",
             "last_modified": "2026-01-22T11:00:00",
+            "completion_percentage": 15,
             "is_template": True
         }
     ]
