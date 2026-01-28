@@ -294,6 +294,8 @@ def _handle_streaming_response(
         # Stream response
         full_response = ""
         thoughts = []
+        modified_content = None
+        modification_reason = None
 
         try:
             # Get or create event loop
@@ -305,7 +307,7 @@ def _handle_streaming_response(
 
             # Run streaming
             async def stream():
-                nonlocal full_response, thoughts
+                nonlocal full_response, thoughts, modified_content, modification_reason
 
                 async for event in agent.process_user_input_stream(message, context):
                     # Handle tool usage
@@ -333,9 +335,8 @@ def _handle_streaming_response(
 
                         # Get modified content
                         if event.get("modified_content"):
-                            session_data["content"] = event["modified_content"]
-                            session_data["has_unsaved_changes"] = True
-                            full_response += f"\n\n✏️ I've updated the editor content."
+                            modified_content = event["modified_content"]
+                            modification_reason = event.get("modification_reason", "Content updated")
 
                 # Remove cursor
                 response_placeholder.markdown(full_response)
@@ -358,6 +359,15 @@ def _handle_streaming_response(
             "timestamp": datetime.now().isoformat()
         })
 
+        # Handle pending changes
+        if modified_content:
+            _render_pending_changes_approval(
+                session_data,
+                modified_content,
+                modification_reason,
+                current_content
+            )
+
 
 def _handle_non_streaming_response(
     message: str,
@@ -376,18 +386,21 @@ def _handle_non_streaming_response(
 
     # Show thinking indicator
     with st.chat_message("assistant", avatar="🤖"):
-        with st.spinner("Thinking..."):
+        with st.spinner("Processing..."):
             if agent:
                 agent_response = agent.process_user_input(message, context)
 
-                # Check for editor modifications
+                # Display response
                 response_text = agent_response.message
-                if hasattr(agent_response, 'modified_content') and agent_response.modified_content:
-                    session_data["content"] = agent_response.modified_content
-                    session_data["has_unsaved_changes"] = True
-                    response_text += "\n\n✏️ I've updated the editor content."
-
                 st.markdown(response_text)
+
+                # Check for editor modifications
+                modified_content = None
+                modification_reason = None
+
+                if hasattr(agent_response, 'modified_content') and agent_response.modified_content:
+                    modified_content = agent_response.modified_content
+                    modification_reason = getattr(agent_response, 'modification_reason', 'Content updated')
             else:
                 response_text = "AI agent unavailable. Please try again."
                 st.warning(response_text)
@@ -399,15 +412,76 @@ def _handle_non_streaming_response(
             "timestamp": datetime.now().isoformat()
         })
 
+        # Handle pending changes
+        if modified_content:
+            _render_pending_changes_approval(
+                session_data,
+                modified_content,
+                modification_reason,
+                current_content
+            )
+
 
 def _get_tool_display_name(tool_name: str) -> str:
     """Get display name for tool."""
     tool_names = {
-        "_validate_datacontract_tool": "🔍 Validating contract",
-        "_search_odcs_documentation_tool": "📚 Searching documentation",
-        "_update_editor_content_tool": "✏️ Updating editor",
-        "_load_template_tool": "📋 Loading template",
-        "_suggest_field_values_tool": "💡 Suggesting values",
-        "_analyze_section_tool": "📊 Analyzing section",
+        "_validate_datacontract_tool": "Validating contract",
+        "_search_odcs_documentation_tool": "Searching documentation",
+        "_update_editor_content_tool": "Preparing editor update",
+        "_load_template_tool": "Loading template",
+        "_suggest_field_values_tool": "Suggesting values",
+        "_analyze_section_tool": "Analyzing section",
     }
-    return tool_names.get(tool_name, f"🔧 Using {tool_name}")
+    return tool_names.get(tool_name, f"Using {tool_name}")
+
+
+def _render_pending_changes_approval(
+    session_data: Dict[str, Any],
+    new_content: str,
+    reason: str,
+    original_content: str
+) -> None:
+    """
+    Render approval UI for pending editor changes.
+
+    :param session_data: Session data dictionary
+    :param new_content: Proposed new content
+    :param reason: Reason for the change
+    :param original_content: Original content before changes
+    """
+    st.markdown("---")
+    st.markdown("### Pending Changes")
+
+    # Show reason
+    st.info(f"**Reason**: {reason}")
+
+    # Show diff preview
+    with st.expander("Preview Changes", expanded=True):
+        col1, col2 = st.columns(2)
+
+        with col1:
+            st.markdown("**Current Content**")
+            st.code(original_content[:500] + ("..." if len(original_content) > 500 else ""), language="yaml")
+
+        with col2:
+            st.markdown("**Proposed Content**")
+            st.code(new_content[:500] + ("..." if len(new_content) > 500 else ""), language="yaml")
+
+    # Approval buttons
+    col1, col2, col3 = st.columns([1, 1, 2])
+
+    with col1:
+        if st.button("✅ Accept Changes", type="primary", use_container_width=True, key="accept_changes"):
+            session_data["content"] = new_content
+            session_data["has_unsaved_changes"] = True
+            st.success("Changes applied to editor")
+            st.rerun()
+
+    with col2:
+        if st.button("❌ Reject Changes", use_container_width=True, key="reject_changes"):
+            st.warning("Changes rejected. Editor content unchanged.")
+            st.rerun()
+
+    with col3:
+        st.caption("Review the proposed changes before accepting")
+
