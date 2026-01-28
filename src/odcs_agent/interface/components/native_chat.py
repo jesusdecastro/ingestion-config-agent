@@ -86,6 +86,25 @@ def render_native_chat(
         else:
             # Show empty state if no messages
             _render_empty_state(agent_status)
+        
+        # Process pending message if exists (INSIDE container)
+        if st.session_state.get("processing_message") and agent:
+            pending_msg = st.session_state.get("pending_message")
+            if pending_msg:
+                _process_message_in_container(pending_msg, session_data, agent)
+                # Clear processing flag
+                st.session_state.processing_message = False
+                st.session_state.pending_message = None
+
+    # Show pending approval UI if exists (OUTSIDE container, below chat)
+    if st.session_state.get("pending_approval"):
+        approval_data = st.session_state.pending_approval
+        _render_pending_changes_approval(
+            session_data,
+            approval_data["new_content"],
+            approval_data["reason"],
+            approval_data["original_content"]
+        )
 
     # Chat input at bottom (native Streamlit component, auto-pinned)
     _render_chat_input(session_data, agent, agent_status)
@@ -314,14 +333,26 @@ def _handle_message(
         "timestamp": datetime.now().isoformat()
     })
 
-    # Get agent response
+    # Store message for processing in next render
+    st.session_state.pending_message = message
+    st.session_state.processing_message = True
+    
+    st.rerun()
+
+
+def _process_message_in_container(
+    message: str,
+    session_data: Dict[str, Any],
+    agent: Any
+) -> None:
+    """Process message and render response INSIDE chat container."""
     try:
         if agent and hasattr(agent, 'process_user_input_stream'):
             # Use streaming if available
-            _handle_streaming_response(message, session_data, agent)
+            _handle_streaming_in_container(message, session_data, agent)
         else:
             # Fallback to non-streaming
-            _handle_non_streaming_response(message, session_data, agent)
+            _handle_non_streaming_in_container(message, session_data, agent)
     except Exception as e:
         logger.error("Error processing message: %s", e)
         session_data["chat_history"].append({
@@ -330,15 +361,13 @@ def _handle_message(
             "timestamp": datetime.now().isoformat()
         })
 
-    st.rerun()
 
-
-def _handle_streaming_response(
+def _handle_streaming_in_container(
     message: str,
     session_data: Dict[str, Any],
     agent: Any
 ) -> None:
-    """Handle streaming agent response."""
+    """Handle streaming agent response INSIDE container."""
     # Prepare context with parsed content
     current_content = session_data.get("content", "")
     content_format = session_data.get("format", "yaml")
@@ -347,14 +376,14 @@ def _handle_streaming_response(
     parsed_content = _parse_editor_content(current_content, content_format)
     
     context = {
-        "datacontract": parsed_content,  # Parsed dict for agent
-        "datacontract_raw": current_content,  # Raw string for reference
+        "datacontract": parsed_content,
+        "datacontract_raw": current_content,
         "current_section": session_data.get("current_section"),
         "format": content_format,
         "session_id": session_data.get("id")
     }
 
-    # Create placeholders for streaming
+    # Create placeholders for streaming INSIDE chat_message
     with st.chat_message("assistant", avatar="🤖"):
         response_placeholder = st.empty()
         thinking_placeholder = st.empty()
@@ -364,7 +393,7 @@ def _handle_streaming_response(
         thoughts = []
         modified_content = None
         modification_reason = None
-        current_tool = None  # Track current tool to avoid duplicates
+        current_tool = None
 
         try:
             # Get or create event loop
@@ -383,19 +412,15 @@ def _handle_streaming_response(
                     if "current_tool_use" in event and event["current_tool_use"].get("name"):
                         tool_name = event["current_tool_use"].get("name")
                         
-                        # Only add if it's a different tool than the current one
                         if tool_name != current_tool:
                             current_tool = tool_name
                             tool_display = _get_tool_display_name(tool_name)
                             
-                            # Mark previous tool as complete if exists
                             if thoughts and thoughts[-1].startswith("⏳"):
                                 thoughts[-1] = thoughts[-1].replace("⏳", "✓")
                             
-                            # Add new tool
                             thoughts.append(f"⏳ {tool_display}...")
 
-                            # Show thinking process
                             if st.session_state.get("chat_show_thinking", True):
                                 thinking_placeholder.info("\n".join(thoughts))
 
@@ -406,7 +431,6 @@ def _handle_streaming_response(
 
                     # Handle completion
                     if event.get("type") == "complete":
-                        # Mark last tool as complete
                         if thoughts and thoughts[-1].startswith("⏳"):
                             thoughts[-1] = thoughts[-1].replace("⏳", "✓")
                             if st.session_state.get("chat_show_thinking", True):
@@ -438,32 +462,30 @@ def _handle_streaming_response(
             "timestamp": datetime.now().isoformat()
         })
 
-        # Handle pending changes
+        # Store pending approval in session state for next render
         if modified_content:
-            _render_pending_changes_approval(
-                session_data,
-                modified_content,
-                modification_reason,
-                current_content
-            )
+            st.session_state.pending_approval = {
+                "new_content": modified_content,
+                "reason": modification_reason,
+                "original_content": current_content
+            }
 
 
-def _handle_non_streaming_response(
+def _handle_non_streaming_in_container(
     message: str,
     session_data: Dict[str, Any],
     agent: Any
 ) -> None:
-    """Handle non-streaming agent response."""
+    """Handle non-streaming agent response INSIDE container."""
     # Prepare context with parsed content
     current_content = session_data.get("content", "")
     content_format = session_data.get("format", "yaml")
     
-    # Parse YAML/JSON content for agent context
     parsed_content = _parse_editor_content(current_content, content_format)
     
     context = {
-        "datacontract": parsed_content,  # Parsed dict for agent
-        "datacontract_raw": current_content,  # Raw string for reference
+        "datacontract": parsed_content,
+        "datacontract_raw": current_content,
         "current_section": session_data.get("current_section"),
         "format": content_format,
         "session_id": session_data.get("id")
@@ -474,8 +496,6 @@ def _handle_non_streaming_response(
         with st.spinner("Processing..."):
             if agent:
                 agent_response = agent.process_user_input(message, context)
-
-                # Display response
                 response_text = agent_response.message
                 st.markdown(response_text)
 
@@ -497,14 +517,13 @@ def _handle_non_streaming_response(
             "timestamp": datetime.now().isoformat()
         })
 
-        # Handle pending changes
+        # Store pending approval in session state
         if modified_content:
-            _render_pending_changes_approval(
-                session_data,
-                modified_content,
-                modification_reason,
-                current_content
-            )
+            st.session_state.pending_approval = {
+                "new_content": modified_content,
+                "reason": modification_reason,
+                "original_content": current_content
+            }
 
 
 def _get_tool_display_name(tool_name: str) -> str:
@@ -569,6 +588,8 @@ def _render_pending_changes_approval(
         ):
             session_data["content"] = new_content
             session_data["has_unsaved_changes"] = True
+            # Clear pending approval
+            st.session_state.pending_approval = None
             st.success("Changes applied to editor!")
             st.rerun()
 
@@ -578,6 +599,8 @@ def _render_pending_changes_approval(
             use_container_width=True,
             key="reject_changes_top"
         ):
+            # Clear pending approval
+            st.session_state.pending_approval = None
             st.warning("Changes rejected. Editor unchanged.")
             st.rerun()
 
