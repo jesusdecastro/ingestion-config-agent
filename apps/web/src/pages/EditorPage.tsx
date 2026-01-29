@@ -2,7 +2,7 @@ import { useEditorStore } from '../stores/editor';
 import { CodeEditor } from '../components/CodeEditor';
 import { ChatPanel } from '../components/ChatPanel';
 import { ApprovalBanner } from '../components/ApprovalBanner';
-import { ContractMetadataPanel } from '../components/ContractMetadataPanel';
+import { CompactMetadataEditor } from '../components/CompactMetadataEditor';
 import { ExportMenu } from '../components/ExportMenu';
 import { AWSReconnectBanner } from '../components/AWSReconnectBanner';
 
@@ -19,7 +19,7 @@ export function EditorPage() {
     <div className="h-full flex flex-col bg-gray-50 overflow-hidden">
       {/* Header - Reduced padding */}
       <div className="bg-white border-b border-gray-200 px-6 py-2 flex-shrink-0">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-red-600 to-red-700 flex items-center justify-center shadow-sm">
               <svg className="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -27,12 +27,15 @@ export function EditorPage() {
               </svg>
             </div>
             <div>
-              <h1 className="text-lg font-bold text-gray-900">DataContract Editor</h1>
-              <p className="text-xs text-gray-500">Create and validate ODCS contracts with AI assistance</p>
+              <h1 className="text-lg font-bold text-gray-900">ODCS IDE</h1>
+              <p className="text-xs text-gray-500">AI-powered DataContract editor</p>
             </div>
           </div>
           
           <div className="flex items-center gap-2">
+            {/* Compact Metadata Editor */}
+            <CompactMetadataEditor />
+            
             {/* Export Menu */}
             <ExportMenu />
             
@@ -68,9 +71,6 @@ export function EditorPage() {
 
       {/* AWS Reconnect Banner */}
       <AWSReconnectBanner />
-
-      {/* Contract Metadata Panel */}
-      <ContractMetadataPanel />
 
       {/* Approval Banner */}
       <ApprovalBanner />
