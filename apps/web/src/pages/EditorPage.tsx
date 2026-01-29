@@ -4,6 +4,7 @@ import { ChatPanel } from '../components/ChatPanel';
 import { ApprovalBanner } from '../components/ApprovalBanner';
 import { ContractMetadataPanel } from '../components/ContractMetadataPanel';
 import { ExportMenu } from '../components/ExportMenu';
+import { AWSReconnectBanner } from '../components/AWSReconnectBanner';
 
 export function EditorPage() {
   const { format, setFormat, markClean, isDirty } = useEditorStore();
@@ -64,6 +65,9 @@ export function EditorPage() {
           </div>
         </div>
       </div>
+
+      {/* AWS Reconnect Banner */}
+      <AWSReconnectBanner />
 
       {/* Contract Metadata Panel */}
       <ContractMetadataPanel />
