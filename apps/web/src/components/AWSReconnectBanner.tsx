@@ -5,14 +5,19 @@ interface AWSReconnectBannerProps {
 }
 
 export function AWSReconnectBanner({ onReconnectSuccess }: AWSReconnectBannerProps) {
+  const [hasCredentialIssue, setHasCredentialIssue] = useState(false);
   const [showBanner, setShowBanner] = useState(false);
   const [isReconnecting, setIsReconnecting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
-  // Check AWS status on mount
+  // Check AWS status on mount and periodically
   useEffect(() => {
     checkAWSStatus();
+    
+    // Check every 5 minutes
+    const interval = setInterval(checkAWSStatus, 5 * 60 * 1000);
+    return () => clearInterval(interval);
   }, []);
 
   const checkAWSStatus = async () => {
@@ -21,9 +26,11 @@ export function AWSReconnectBanner({ onReconnectSuccess }: AWSReconnectBannerPro
       const data = await response.json();
       
       if (!data.valid) {
+        setHasCredentialIssue(true);
         setShowBanner(true);
         setError(data.error || 'AWS credentials are invalid');
       } else {
+        setHasCredentialIssue(false);
         setShowBanner(false);
         setError(null);
       }
@@ -46,6 +53,7 @@ export function AWSReconnectBanner({ onReconnectSuccess }: AWSReconnectBannerPro
 
       if (data.success) {
         setSuccessMessage(data.message);
+        setHasCredentialIssue(false);
         setShowBanner(false);
         
         // Call success callback if provided
@@ -68,8 +76,17 @@ export function AWSReconnectBanner({ onReconnectSuccess }: AWSReconnectBannerPro
     }
   };
 
+  const handleDismiss = () => {
+    setShowBanner(false);
+    // Keep hasCredentialIssue true so bubble shows
+  };
+
+  const handleOpenBanner = () => {
+    setShowBanner(true);
+  };
+
   // Show success message
-  if (successMessage && !showBanner) {
+  if (successMessage && !hasCredentialIssue) {
     return (
       <div className="bg-green-50 border-b-2 border-green-500 px-6 py-3 flex-shrink-0">
         <div className="flex items-center justify-between gap-4">
@@ -101,7 +118,36 @@ export function AWSReconnectBanner({ onReconnectSuccess }: AWSReconnectBannerPro
     );
   }
 
-  // Show error banner
+  // Show alert bubble when banner is closed but issue persists
+  if (hasCredentialIssue && !showBanner) {
+    return (
+      <div className="fixed bottom-6 right-6 z-50 animate-bounce">
+        <button
+          onClick={handleOpenBanner}
+          className="relative w-14 h-14 bg-red-600 rounded-full shadow-2xl hover:bg-red-700 transition-all flex items-center justify-center group"
+          title="AWS credentials expired - Click to reconnect"
+        >
+          {/* Pulsing ring */}
+          <span className="absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75 animate-ping"></span>
+          
+          {/* Icon */}
+          <svg className="relative w-7 h-7 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+          </svg>
+          
+          {/* Tooltip */}
+          <div className="absolute bottom-full mb-2 hidden group-hover:block">
+            <div className="bg-gray-900 text-white text-xs rounded py-1 px-2 whitespace-nowrap">
+              AWS credentials expired
+              <div className="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-gray-900"></div>
+            </div>
+          </div>
+        </button>
+      </div>
+    );
+  }
+
+  // Show full banner
   if (!showBanner) {
     return null;
   }
@@ -120,8 +166,8 @@ export function AWSReconnectBanner({ onReconnectSuccess }: AWSReconnectBannerPro
             <h3 className="text-sm font-bold text-red-900">
               AWS Credentials Expired
             </h3>
-            <p className="text-xs text-red-700 truncate">
-              {error || 'Your AWS session has expired. Please reconnect to continue using the AI agent.'}
+            <p className="text-xs text-red-700">
+              {error || 'Your AWS session has expired. Click "Reconnect" to open AWS SSO login in your browser.'}
             </p>
           </div>
         </div>
@@ -138,7 +184,7 @@ export function AWSReconnectBanner({ onReconnectSuccess }: AWSReconnectBannerPro
                 <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
                 <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
               </svg>
-              Reconnecting...
+              Opening browser...
             </>
           ) : (
             <>
@@ -152,9 +198,9 @@ export function AWSReconnectBanner({ onReconnectSuccess }: AWSReconnectBannerPro
 
         {/* Dismiss Button */}
         <button
-          onClick={() => setShowBanner(false)}
+          onClick={handleDismiss}
           className="flex-shrink-0 text-red-600 hover:text-red-800 transition-colors"
-          title="Dismiss (you can still use the app without AI)"
+          title="Dismiss (you can reopen from the alert bubble)"
         >
           <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
