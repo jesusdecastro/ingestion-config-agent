@@ -22,6 +22,7 @@ from ..models import (
     Template,
     ODCSSection,
 )
+from ..models.agent_models import ODCSProposal
 
 
 logger = logging.getLogger(__name__)
@@ -83,12 +84,12 @@ class ODCSAgent:
                 # Remove invalid parameters - region and model_kwargs are not supported
             )
 
-            # Create agent with ODCS-specific tools
+            # Create agent with ODCS-specific tools (WITHOUT update_editor_content_tool)
             self.agent = Agent(
                 model=model,
                 tools=[
                     self._validate_datacontract_tool,
-                    self._update_editor_content_tool,
+                    # REMOVED: self._update_editor_content_tool - using structured_output instead
                     self._search_odcs_documentation_tool,
                     self._load_template_tool,
                     self._suggest_field_values_tool,
@@ -141,6 +142,134 @@ class ODCSAgent:
             return 'fr'
         else:
             return 'en'
+
+    def generate_contract_structured(
+        self,
+        user_message: str,
+        context: Optional[Dict[str, Any]] = None
+    ) -> ODCSProposal:
+        """
+        Generate ODCS contract using structured output (no tools, no loops).
+        
+        :param user_message: User's request
+        :param context: Current editor context
+        :returns: ODCSProposal with validated content
+        """
+        import yaml
+        
+        # Build enhanced prompt with context
+        current_content = ""
+        if context and context.get("datacontract"):
+            try:
+                current_content = yaml.dump(
+                    context["datacontract"], 
+                    default_flow_style=False,
+                    sort_keys=False
+                )
+            except Exception as e:
+                logger.warning("Failed to serialize context: %s", e)
+        
+        prompt = f"""Generate a complete ODCS DataContract based on this request.
+
+USER REQUEST: {user_message}
+
+CURRENT CONTENT:
+{current_content if current_content else "None - creating new contract"}
+
+CRITICAL FORMAT REQUIREMENTS:
+1. Return ONLY raw YAML - NO markdown code blocks (no ```)
+2. YAML must be parseable by yaml.safe_load()
+3. Use proper YAML indentation (2 spaces per level)
+4. Include ALL required sections:
+   - metadata (id, version, owner, contact, description)
+   - scheduling (scheduler, schedule, timezone)
+   - technical_ingestion (source, target, ingestion_mode)
+   - functional_ingestion (data_quality_rules, transformations)
+
+ODCS SPECIFICATION RULES:
+- Use ODCS v1.0.0 specification
+- All field names must match ODCS schema exactly
+- Use valid enum values (e.g., ingestion_mode: FULL or INCREMENTAL)
+- Include required fields for each section
+- Use ISO 8601 format for dates/times
+
+EXAMPLE STRUCTURE:
+metadata:
+  id: "example_pipeline"
+  version: "1.0.0"
+  owner: "data-team"
+  contact: "data@company.com"
+  description: "Pipeline description"
+
+scheduling:
+  scheduler: "airflow"
+  schedule: "0 2 * * *"
+  timezone: "UTC"
+
+technical_ingestion:
+  source:
+    type: "database"
+    connection: "source_db"
+  target:
+    type: "warehouse"
+    connection: "target_dw"
+  ingestion_mode: "INCREMENTAL"
+
+functional_ingestion:
+  data_quality_rules: []
+  transformations: []
+
+RESPONSE FORMAT:
+- content: Complete ODCS contract in raw YAML (no code blocks)
+- reason: Brief 1-2 sentence explanation of what you generated
+- format: "yaml"
+"""
+        
+        # Use structured_output instead of tools - NO LOOPS
+        logger.info("Generating contract with structured_output (no tools)")
+        
+        # structured_output signature: (output_model, prompt)
+        result = self.agent.structured_output(
+            ODCSProposal,
+            prompt
+        )
+        
+        # Validate the generated contract
+        if result:
+            proposal = result
+            
+            # Validate content is parseable YAML
+            try:
+                contract_data = yaml.safe_load(proposal.content)
+                
+                # Validate against ODCS schema
+                validation_result = self._validate_datacontract_tool(contract_data)
+                proposal.validation_passed = validation_result.get("is_valid", False)
+                
+                logger.info(
+                    "Contract generated: %d chars, validation: %s",
+                    len(proposal.content),
+                    proposal.validation_passed
+                )
+                
+                if not proposal.validation_passed:
+                    errors = validation_result.get("errors", [])
+                    logger.warning(
+                        "Contract validation failed with %d errors: %s",
+                        len(errors),
+                        errors[:3]  # Log first 3 errors
+                    )
+                
+            except yaml.YAMLError as e:
+                logger.error("Generated content is not valid YAML: %s", e)
+                proposal.validation_passed = False
+            except Exception as e:
+                logger.error("Validation failed: %s", e)
+                proposal.validation_passed = False
+            
+            return proposal
+        
+        raise ValueError("Failed to generate structured output")
 
     @tool
     def _validate_datacontract_tool(
@@ -252,41 +381,21 @@ class ODCSAgent:
         
         return errors
 
-    @tool
-    def _update_editor_content_tool(
-        self, content: str, reason: str
-    ) -> Dict[str, Any]:
-        """
-        Updates the ODCS editor content.
-        
-        Use this tool when you need to modify the DataContract in the editor
-        based on user requests or to fix validation errors.
-        
-        Args:
-            content: New YAML/JSON content for the editor
-            reason: Brief explanation of why the content is being updated
-            
-        Returns:
-            Dictionary with success status and message
-        """
-        try:
-            # Store the modified content in agent state
-            self._modified_content = content
-            self._modification_reason = reason
-            
-            return {
-                "success": True,
-                "message": f"Editor content updated: {reason}",
-                "content_length": len(content)
-            }
-        
-        except Exception as e:
-            logger.error("Editor update error: %s", e)
-            return {
-                "success": False,
-                "error": str(e),
-                "message": "Failed to update editor content"
-            }
+    # DEPRECATED: This tool is no longer used - we use structured_output instead
+    # Kept for backward compatibility during transition
+    # @tool
+    # def _update_editor_content_tool(
+    #     self, content: str, reason: str
+    # ) -> Dict[str, Any]:
+    #     """
+    #     DEPRECATED: Use generate_contract_structured() instead.
+    #     """
+    #     logger.warning("_update_editor_content_tool called but is deprecated")
+    #     return {
+    #         "success": False,
+    #         "error": "This tool is deprecated. Use structured_output instead.",
+    #         "message": "Tool no longer available"
+    #     }
 
     @tool
     def _search_odcs_documentation_tool(

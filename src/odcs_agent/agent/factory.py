@@ -6,14 +6,12 @@ ODCS Agent instances with all necessary dependencies.
 """
 
 import logging
-import os
-from typing import Optional, Any
+from typing import Any
 
 from ..config import Config, get_config
 from ..models.validators import DataContractValidator
 from .odcs_agent import ODCSAgent
 from .tools import ODCSTools
-
 
 logger = logging.getLogger(__name__)
 
@@ -21,17 +19,17 @@ logger = logging.getLogger(__name__)
 class AgentFactory:
     """
     Factory for creating ODCS Agent instances.
-    
+
     Handles dependency injection and configuration management
     for creating fully functional ODCS Agent instances.
     """
 
     @staticmethod
     def create_agent(
-        config: Optional[Config] = None,
-        validator: Optional[DataContractValidator] = None,
-        rag_system: Optional[Any] = None,
-        template_system: Optional[Any] = None,
+        config: Config | None = None,
+        validator: DataContractValidator | None = None,
+        rag_system: Any | None = None,
+        template_system: Any | None = None,
     ) -> ODCSAgent:
         """
         Create a fully configured ODCS Agent instance.
@@ -58,7 +56,7 @@ class AgentFactory:
                 validator = AgentFactory._create_default_validator()
 
             # Create tools with dependencies
-            tools = ODCSTools(
+            ODCSTools(
                 validator=validator,
                 rag_system=rag_system,
                 template_system=template_system,
@@ -80,7 +78,7 @@ class AgentFactory:
 
     @staticmethod
     def create_agent_with_fallbacks(
-        config: Optional[Config] = None,
+        config: Config | None = None,
         enable_rag: bool = True,
         enable_templates: bool = True,
     ) -> ODCSAgent:
@@ -106,7 +104,9 @@ class AgentFactory:
             if config is None:
                 config = get_config()
 
-            logger.info(f"Creating ODCS Agent with Bedrock model: {config.llm.model_id}")
+            logger.info(
+                f"Creating ODCS Agent with Bedrock model: {config.llm.model_id}"
+            )
             logger.info(f"AWS Region: {config.llm.region}")
 
             # Verify AWS credentials and Bedrock access
@@ -153,49 +153,49 @@ class AgentFactory:
     def _verify_bedrock_access(config: Config) -> None:
         """
         Verify AWS Bedrock access with proper role assumption.
-        
+
         Uses GR_Data SSO profile and assumes tribu-aws role.
         Automatically attempts SSO login if credentials are missing or expired.
-        
+
         Args:
             config: Configuration object
-            
+
         Raises:
             Exception: If Bedrock access verification fails after retry
         """
         import subprocess
-        
+
         max_retries = 1
         for attempt in range(max_retries + 1):
             try:
                 import boto3
                 from botocore.exceptions import (
-                    ClientError, NoCredentialsError, TokenRetrievalError
+                    ClientError,
+                    NoCredentialsError,
+                    TokenRetrievalError,
                 )
-                
+
                 # Always use tribu-aws profile (ignore AWS_PROFILE env var)
-                aws_profile = 'tribu-aws'
+                aws_profile = "tribu-aws"
                 logger.info("Using AWS profile: %s", aws_profile)
-                
+
                 # Create session with profile
                 session = boto3.Session(profile_name=aws_profile)
-                
+
                 # Test STS access to verify credentials
-                sts = session.client('sts', region_name=config.llm.region)
+                sts = session.client("sts", region_name=config.llm.region)
                 try:
                     identity = sts.get_caller_identity()
                     logger.info(
-                        "AWS Identity verified: %s",
-                        identity.get('Arn', 'Unknown')
+                        "AWS Identity verified: %s", identity.get("Arn", "Unknown")
                     )
-                    logger.info("Account: %s", identity.get('Account', 'Unknown'))
+                    logger.info("Account: %s", identity.get("Account", "Unknown"))
                 except ClientError as e:
-                    error_code = e.response['Error']['Code']
-                    if error_code in ['InvalidClientTokenId', 'ExpiredToken']:
+                    error_code = e.response["Error"]["Code"]
+                    if error_code in ["InvalidClientTokenId", "ExpiredToken"]:
                         if attempt < max_retries:
                             logger.warning(
-                                "AWS SSO session expired. "
-                                "Attempting automatic login..."
+                                "AWS SSO session expired. Attempting automatic login..."
                             )
                             raise  # Will be caught and trigger SSO login
                         raise Exception(
@@ -204,48 +204,39 @@ class AgentFactory:
                             "Then try again."
                         )
                     raise
-                
+
                 # Test Bedrock access
-                bedrock = session.client('bedrock', region_name=config.llm.region)
-                
+                bedrock = session.client("bedrock", region_name=config.llm.region)
+
                 # Verify basic Bedrock access by listing models
                 try:
-                    models = bedrock.list_foundation_models(
-                        byProvider='anthropic'
-                    )
-                    model_count = len(models.get('modelSummaries', []))
+                    models = bedrock.list_foundation_models(byProvider="anthropic")
+                    model_count = len(models.get("modelSummaries", []))
                     logger.info(
                         "Bedrock access verified - found %d Anthropic models",
-                        model_count
+                        model_count,
                     )
                 except ClientError as e:
-                    if e.response['Error']['Code'] == 'AccessDeniedException':
+                    if e.response["Error"]["Code"] == "AccessDeniedException":
                         raise Exception(
                             "AWS credentials don't have permission to access "
                             "Bedrock. Verify the tribu-aws role has Bedrock "
                             "permissions."
                         )
                     raise
-                
+
                 # Test inference profile access
-                bedrock_runtime = session.client(
-                    'bedrock-runtime',
-                    region_name=config.llm.region
-                )
+                session.client("bedrock-runtime", region_name=config.llm.region)
                 inference_profile_id = config.llm.model_id
                 logger.info(
-                    "Bedrock runtime client created for: %s",
-                    inference_profile_id
+                    "Bedrock runtime client created for: %s", inference_profile_id
                 )
-                logger.info(
-                    "Bedrock access verified in region: %s",
-                    config.llm.region
-                )
-                
+                logger.info("Bedrock access verified in region: %s", config.llm.region)
+
                 # Success - exit retry loop
                 return
-                
-            except (NoCredentialsError, TokenRetrievalError, ClientError) as e:
+
+            except (NoCredentialsError, TokenRetrievalError, ClientError):
                 if attempt < max_retries:
                     # Attempt automatic SSO login
                     logger.warning(
@@ -254,20 +245,17 @@ class AgentFactory:
                     )
                     try:
                         result = subprocess.run(
-                            ['aws', 'sso', 'login', '--profile', 'GR_Data'],
+                            ["aws", "sso", "login", "--profile", "GR_Data"],
                             capture_output=True,
                             text=True,
-                            timeout=120  # 2 minute timeout
+                            timeout=120,  # 2 minute timeout
                         )
-                        
+
                         if result.returncode == 0:
                             logger.info("AWS SSO login successful. Retrying...")
                             continue  # Retry verification
                         else:
-                            logger.error(
-                                "AWS SSO login failed: %s",
-                                result.stderr
-                            )
+                            logger.error("AWS SSO login failed: %s", result.stderr)
                             raise Exception(
                                 "Automatic AWS SSO login failed. "
                                 "Please run manually:\n"
@@ -294,9 +282,7 @@ class AgentFactory:
             except Exception as e:
                 # Re-raise with context if not already formatted
                 if "aws sso login" not in str(e):
-                    raise Exception(
-                        f"Bedrock access verification failed: {e}"
-                    )
+                    raise Exception(f"Bedrock access verification failed: {e}")
                 raise
 
     @staticmethod
@@ -305,16 +291,15 @@ class AgentFactory:
         try:
             # Create a minimal validator instance for basic functionality
             return DataContractValidator()
-            
+
         except Exception as e:
             logger.error(f"Failed to create default validator: {e}")
             raise
 
     @staticmethod
     def _create_rag_system(
-        config: Config,
-        boto_session: Optional[Any] = None
-    ) -> Optional[Any]:
+        config: Config, boto_session: Any | None = None
+    ) -> Any | None:
         """Create RAG system instance.
 
         :param config: Configuration object
@@ -322,8 +307,9 @@ class AgentFactory:
         :returns: RAG system instance or None if creation fails
         """
         try:
-            from ..rag.rag_system import RAGSystem
             from pathlib import Path
+
+            from ..rag.rag_system import RAGSystem
 
             # Create RAG system with Bedrock embeddings
             kb_path = Path(config.knowledge_base_dir)
@@ -332,36 +318,37 @@ class AgentFactory:
                 use_faiss=True,
                 use_bedrock_embeddings=True,
                 boto_session=boto_session,
-                aws_region=config.aws_region,
-                model_name="amazon.titan-embed-text-v2:0"
+                aws_region=config.llm.region,  # Use region from LLM config
+                model_name="amazon.titan-embed-text-v2:0",
             )
 
             logger.info("RAG system created successfully with Bedrock embeddings")
             return rag_system
 
         except Exception as e:
-            logger.error(f"RAG system creation failed: {e}")
+            logger.error("RAG system creation failed: %s", e)
             return None
 
     @staticmethod
-    def _create_template_system(config: Config) -> Optional[Any]:
+    def _create_template_system(config: Config) -> Any | None:
         """Create template system instance.
 
         :param config: Configuration object
         :returns: Template system instance or None if creation fails
         """
         try:
-            from ..templates.manager import TemplateManager
-            from ..templates.analyzer import PydanticModelAnalyzer
-            from ..templates.generator import TemplateGenerator
-            from ..templates.documentation_generator import DocumentationGenerator
-            from ..templates.odcs_documentation_generator import (
-                ODCSDocumentationGenerator
-            )
-            from ..templates.model_example_generator import ModelExampleFactory
-            from ..storage.template_storage import LocalTemplateStorage
-            from ..storage.local import LocalFileStorage
             from pathlib import Path
+
+            from ..storage.local import LocalFileStorage
+            from ..storage.template_storage import LocalTemplateStorage
+            from ..templates.analyzer import PydanticModelAnalyzer
+            from ..templates.documentation_generator import DocumentationGenerator
+            from ..templates.generator import TemplateGenerator
+            from ..templates.manager import TemplateManager
+            from ..templates.model_example_generator import ModelExampleFactory
+            from ..templates.odcs_documentation_generator import (
+                ODCSDocumentationGenerator,
+            )
 
             # Create base file storage
             templates_path = Path(config.templates_dir)
@@ -401,10 +388,7 @@ class AgentFactory:
             return None
 
 
-def create_odcs_agent(
-    config: Optional[Config] = None,
-    **kwargs
-) -> ODCSAgent:
+def create_odcs_agent(config: Config | None = None, **kwargs) -> ODCSAgent:
     """
     Convenience function to create an ODCS Agent instance.
 
