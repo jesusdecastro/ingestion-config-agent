@@ -84,6 +84,7 @@ function Show-Help {
     Write-Host "  api-dev            Start Node.js API server (backend only)"
     Write-Host "  python-bridge      Start Python bridge for agent integration"
     Write-Host "  web-full           Start full stack (Python bridge + API + Web)"
+    Write-Host "  server             Start server (alias for web-full with auto AWS login)"
     Write-Host "  web-clean          Clean Node.js build artifacts"
     Write-Host ""
     Write-Host "Development Commands:" -ForegroundColor Yellow
@@ -1084,6 +1085,31 @@ function Start-WebFull {
     Write-Header "Starting Full Stack Application"
     Set-AwsEnvironment
     
+    # Check AWS credentials first
+    Write-Step "Verifying AWS credentials..."
+    $identity = aws sts get-caller-identity --profile $Global:Config.AwsProfile 2>$null
+    if ($LASTEXITCODE -ne 0) {
+        Write-Warning "AWS credentials not found or expired"
+        Write-Step "Attempting AWS SSO login..."
+        
+        aws sso login --profile $Global:Config.AwsSSoProfile
+        if ($LASTEXITCODE -ne 0) {
+            Write-Error "AWS SSO login failed"
+            return $false
+        }
+        
+        Write-Success "AWS SSO login successful"
+        
+        # Verify credentials again
+        $identity = aws sts get-caller-identity --profile $Global:Config.AwsProfile 2>$null
+        if ($LASTEXITCODE -ne 0) {
+            Write-Error "AWS credentials still invalid after login"
+            return $false
+        }
+    }
+    
+    Write-Success "AWS credentials verified"
+    
     Write-Step "Starting all services..."
     Write-Host "  Python Bridge: http://localhost:$($Global:Config.PythonBridgePort)"
     Write-Host "  API Server:    http://localhost:$($Global:Config.ApiPort)"
@@ -1272,6 +1298,7 @@ switch ($Command.ToLower()) {
     "api-dev" { Start-ApiDev }
     "python-bridge" { Start-PythonBridge }
     "web-full" { Start-WebFull }
+    "server" { Start-WebFull }
     "web-clean" { Invoke-WebClean }
     
     # UV Commands
