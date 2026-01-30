@@ -10,7 +10,7 @@ __version__ = "0.1.0"
 __author__ = "ODCS Team"
 __email__ = "odcs-team@example.com"
 
-from .config import Config, get_config
+from .config import AppConfig
 from .models import DataContract, ValidationResult
 
 __all__ = [

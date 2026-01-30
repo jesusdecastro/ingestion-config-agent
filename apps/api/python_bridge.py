@@ -20,7 +20,11 @@ import uvicorn
 import boto3
 from botocore.exceptions import ClientError, NoCredentialsError
 
-from config import Config
+from backend.config import AppConfig
+
+# Load configuration
+config = AppConfig()
+
 from models.odcs_models import DataContract
 from agent.factory import create_odcs_agent
 from models.agent_models import ODCSProposal
@@ -39,8 +43,8 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Initialize config and agent
-config = Config.from_env()
+# Load configuration
+config = AppConfig()
 agent = None
 
 @app.on_event("startup")
@@ -248,7 +252,7 @@ async def aws_reconnect():
         # Reinitialize agent with new credentials
         try:
             logger.info("Reinitializing agent with new credentials...")
-            config = Config.from_env()
+            config = AppConfig()
             agent = create_odcs_agent(config=config)
             logger.info("Agent reinitialized successfully")
         except Exception as e:
