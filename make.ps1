@@ -16,6 +16,11 @@ $Global:Config = @{
     PythonCmd = "python"
     UvCmd = "uv"
     VenvPath = ".venv"
+    # React Web App Configuration
+    WebPort = 5173
+    ApiPort = 3000
+    PythonBridgePort = 8000
+    PnpmCmd = "pnpm"
 }
 
 function Write-Header {
@@ -69,23 +74,31 @@ function Show-Help {
     Write-Host "  aws-test-bedrock   Test Bedrock access in eu-west-1"
     Write-Host "  aws-test-claude    Test Claude Sonnet 4.5 via inference profile in eu-west-1"
     Write-Host ""
+    Write-Host "React Web App Commands:" -ForegroundColor Yellow
+    Write-Host "  web-install        Install Node.js dependencies with pnpm"
+    Write-Host "  web-dev            Start React web app (frontend only)"
+    Write-Host "  web-build          Build React web app for production"
+    Write-Host "  web-lint           Lint frontend code with Biome"
+    Write-Host "  web-format         Format frontend code with Biome"
+    Write-Host "  web-check          Check and fix frontend code with Biome"
+    Write-Host "  api-dev            Start Node.js API server (backend only)"
+    Write-Host "  python-bridge      Start Python bridge for agent integration"
+    Write-Host "  web-full           Start full stack (Python bridge + API + Web)"
+    Write-Host "  web-clean          Clean Node.js build artifacts"
+    Write-Host ""
     Write-Host "Development Commands:" -ForegroundColor Yellow
     Write-Host "  setup              Complete environment setup with UV and AWS validation"
     Write-Host "  install            Install Python dependencies using UV"
     Write-Host "  sync               Sync dependencies with uv.lock file"
     Write-Host "  add                Add a new dependency (usage: .\make.ps1 add package-name)"
-    Write-Host "  run                Run Streamlit app with Bedrock (eu-west-1)"
-    Write-Host "  run-ide            Run ODCS IDE (VSCode-style interface)"
-    Write-Host "  run-debug          Run with debug logging and AWS tracing"
     Write-Host "  test               Run all tests with pytest"
     Write-Host "  test-unit          Run unit tests only"
     Write-Host "  test-integration   Run integration tests only"
     Write-Host "  test-coverage      Run tests with coverage report"
-    Write-Host "  lint               Run code quality checks"
-    Write-Host "  format             Auto-format code with black and isort"
+    Write-Host "  lint               Run Python code quality checks"
+    Write-Host "  format             Auto-format Python code with black and isort"
     Write-Host "  clean              Clean up temporary files and caches"
     Write-Host "  validate           Complete environment validation"
-    Write-Host "  quickstart         Setup + validate + run application"
     Write-Host ""
     Write-Host "UV Commands:" -ForegroundColor Yellow
     Write-Host "  uv-check           Check UV installation"
@@ -97,7 +110,9 @@ function Show-Help {
     Write-Host "  AWS Profile:       $($Global:Config.AwsProfile)"
     Write-Host "  AWS Region:        $($Global:Config.AwsRegion) (Ireland)"
     Write-Host "  Claude Model:      $($Global:Config.ClaudeModel)"
-    Write-Host "  Streamlit Port:    $($Global:Config.StreamlitPort)"
+    Write-Host "  Web Port:          $($Global:Config.WebPort)"
+    Write-Host "  API Port:          $($Global:Config.ApiPort)"
+    Write-Host "  Python Bridge:     $($Global:Config.PythonBridgePort)"
     Write-Host "  Virtual Env:       $($Global:Config.VenvPath)"
     Write-Host ""
     Write-Host "Usage: .\make.ps1 [command]" -ForegroundColor Green
@@ -405,7 +420,7 @@ function Install-Dependencies {
         
         # Verify key dependencies
         Write-Step "Verifying key dependencies..."
-        $keyPackages = @("streamlit", "boto3", "strands", "pydantic")
+        $keyPackages = @("boto3", "pydantic", "fastapi", "hypothesis")
         foreach ($package in $keyPackages) {
             $version = & $Global:Config.UvCmd pip show $package 2>$null | Select-String "Version:"
             if ($version) {
@@ -640,10 +655,10 @@ function Invoke-UnitTests {
     
     if (-not (Test-UvInstallation)) {
         Write-Warning "UV not installed, using pytest directly"
-        pytest tests/unit
+        pytest backend/tests/unit
     } else {
         Write-Step "Running unit tests with UV..."
-        & $Global:Config.UvCmd run pytest tests/unit
+        & $Global:Config.UvCmd run pytest backend/tests/unit
     }
     
     if ($LASTEXITCODE -eq 0) {
@@ -660,10 +675,10 @@ function Invoke-IntegrationTests {
     
     if (-not (Test-UvInstallation)) {
         Write-Warning "UV not installed, using pytest directly"
-        pytest tests/integration
+        pytest backend/tests/integration
     } else {
         Write-Step "Running integration tests with UV..."
-        & $Global:Config.UvCmd run pytest tests/integration
+        & $Global:Config.UvCmd run pytest backend/tests/integration
     }
     
     if ($LASTEXITCODE -eq 0) {
@@ -680,10 +695,10 @@ function Invoke-TestCoverage {
     
     if (-not (Test-UvInstallation)) {
         Write-Warning "UV not installed, using pytest directly"
-        pytest --cov=src/odcs_agent --cov-report=html --cov-report=term
+        pytest --cov=backend --cov-report=html --cov-report=term
     } else {
         Write-Step "Running tests with coverage using UV..."
-        & $Global:Config.UvCmd run pytest --cov=src/odcs_agent --cov-report=html --cov-report=term
+        & $Global:Config.UvCmd run pytest --cov=backend --cov-report=html --cov-report=term
     }
     
     if ($LASTEXITCODE -eq 0) {
@@ -705,9 +720,9 @@ function Invoke-Lint {
     # Black check
     Write-Step "Checking code formatting with Black..."
     if (Test-UvInstallation) {
-        & $Global:Config.UvCmd run black --check src tests
+        & $Global:Config.UvCmd run black --check backend
     } else {
-        black --check src tests
+        black --check backend
     }
     if ($LASTEXITCODE -ne 0) {
         Write-Warning "Black formatting issues found"
@@ -719,9 +734,9 @@ function Invoke-Lint {
     # isort check
     Write-Step "Checking import sorting with isort..."
     if (Test-UvInstallation) {
-        & $Global:Config.UvCmd run isort --check-only src tests
+        & $Global:Config.UvCmd run isort --check-only backend
     } else {
-        isort --check-only src tests
+        isort --check-only backend
     }
     if ($LASTEXITCODE -ne 0) {
         Write-Warning "isort issues found"
@@ -733,9 +748,9 @@ function Invoke-Lint {
     # Flake8 check
     Write-Step "Running flake8 linter..."
     if (Test-UvInstallation) {
-        & $Global:Config.UvCmd run flake8 src tests
+        & $Global:Config.UvCmd run flake8 backend
     } else {
-        flake8 src tests
+        flake8 backend
     }
     if ($LASTEXITCODE -ne 0) {
         Write-Warning "Flake8 issues found"
@@ -747,9 +762,9 @@ function Invoke-Lint {
     # Mypy check
     Write-Step "Running mypy type checker..."
     if (Test-UvInstallation) {
-        & $Global:Config.UvCmd run mypy src
+        & $Global:Config.UvCmd run mypy backend
     } else {
-        mypy src
+        mypy backend
     }
     if ($LASTEXITCODE -ne 0) {
         Write-Warning "Mypy type issues found"
@@ -774,9 +789,9 @@ function Invoke-Format {
     # Black format
     Write-Step "Formatting code with Black..."
     if (Test-UvInstallation) {
-        & $Global:Config.UvCmd run black src tests
+        & $Global:Config.UvCmd run black backend
     } else {
-        black src tests
+        black backend
     }
     if ($LASTEXITCODE -eq 0) {
         Write-Success "Black formatting complete"
@@ -785,9 +800,9 @@ function Invoke-Format {
     # isort format
     Write-Step "Sorting imports with isort..."
     if (Test-UvInstallation) {
-        & $Global:Config.UvCmd run isort src tests
+        & $Global:Config.UvCmd run isort backend
     } else {
-        isort src tests
+        isort backend
     }
     if ($LASTEXITCODE -eq 0) {
         Write-Success "Import sorting complete"
@@ -929,7 +944,7 @@ function Invoke-Validate {
     # Test 6: Python Dependencies
     Write-Step "6/6 Python Dependencies..."
     try {
-        & $Global:Config.PythonCmd -c "import streamlit, boto3, strands, pydantic; print('All key dependencies available')" 2>$null
+        & $Global:Config.PythonCmd -c "import boto3, pydantic, fastapi; print('All key dependencies available')" 2>$null
         if ($LASTEXITCODE -eq 0) {
             $results += "PASS: Python dependencies available"
         } else {
@@ -970,7 +985,273 @@ function Invoke-Validate {
     return $success
 }
 
-# Main command dispatcher
+# ============================================================================
+# React Web App Commands
+# ============================================================================
+
+function Test-PnpmInstallation {
+    Write-Step "Checking pnpm installation..."
+    try {
+        $pnpmVersion = & $Global:Config.PnpmCmd --version 2>$null
+        if ($LASTEXITCODE -eq 0) {
+            Write-Success "pnpm installed: $pnpmVersion"
+            return $true
+        } else {
+            Write-Error "pnpm not installed"
+            Write-Warning "Install pnpm: npm install -g pnpm"
+            return $false
+        }
+    } catch {
+        Write-Error "pnpm not installed or not in PATH"
+        Write-Warning "Install pnpm: npm install -g pnpm"
+        return $false
+    }
+}
+
+function Install-WebDependencies {
+    Write-Header "Installing Node.js Dependencies"
+    
+    if (-not (Test-PnpmInstallation)) {
+        return $false
+    }
+    
+    Write-Step "Installing dependencies with pnpm..."
+    & $Global:Config.PnpmCmd install
+    
+    if ($LASTEXITCODE -eq 0) {
+        Write-Success "Node.js dependencies installed successfully"
+        return $true
+    } else {
+        Write-Error "Failed to install Node.js dependencies"
+        return $false
+    }
+}
+
+function Start-WebDev {
+    Write-Header "Starting React Web App"
+    
+    if (-not (Test-PnpmInstallation)) {
+        return $false
+    }
+    
+    Write-Step "Starting Vite development server..."
+    Write-Host "  Web URL: http://localhost:$($Global:Config.WebPort)"
+    Write-Host ""
+    Write-ColorOutput "Press Ctrl+C to stop" "Yellow"
+    Write-Host ""
+    
+    & $Global:Config.PnpmCmd --filter web dev
+}
+
+function Start-ApiDev {
+    Write-Header "Starting Node.js API Server"
+    Set-AwsEnvironment
+    
+    if (-not (Test-PnpmInstallation)) {
+        return $false
+    }
+    
+    Write-Step "Starting Fastify API server..."
+    Write-Host "  API URL: http://localhost:$($Global:Config.ApiPort)"
+    Write-Host "  Health: http://localhost:$($Global:Config.ApiPort)/health"
+    Write-Host ""
+    Write-ColorOutput "Press Ctrl+C to stop" "Yellow"
+    Write-Host ""
+    
+    $env:PORT = $Global:Config.ApiPort
+    & $Global:Config.PnpmCmd --filter api dev
+}
+
+function Start-PythonBridge {
+    Write-Header "Starting Python Bridge"
+    Set-AwsEnvironment
+    
+    Write-Step "Starting FastAPI Python bridge..."
+    Write-Host "  Bridge URL: http://localhost:$($Global:Config.PythonBridgePort)"
+    Write-Host "  Health: http://localhost:$($Global:Config.PythonBridgePort)/health"
+    Write-Host ""
+    Write-ColorOutput "Press Ctrl+C to stop" "Yellow"
+    Write-Host ""
+    
+    if (Test-UvInstallation) {
+        & $Global:Config.UvCmd run python apps/api/python_bridge.py
+    } else {
+        & $Global:Config.PythonCmd apps/api/python_bridge.py
+    }
+}
+
+function Start-WebFull {
+    Write-Header "Starting Full Stack Application"
+    Set-AwsEnvironment
+    
+    Write-Step "Starting all services..."
+    Write-Host "  Python Bridge: http://localhost:$($Global:Config.PythonBridgePort)"
+    Write-Host "  API Server:    http://localhost:$($Global:Config.ApiPort)"
+    Write-Host "  Web App:       http://localhost:$($Global:Config.WebPort)"
+    Write-Host ""
+    Write-ColorOutput "This will start 3 processes. Press Ctrl+C to stop all." "Yellow"
+    Write-Host ""
+    
+    # Start Python bridge in background
+    Write-Step "1/3 Starting Python bridge..."
+    $pythonJob = Start-Job -ScriptBlock {
+        param($config, $awsProfile, $awsRegion)
+        $env:AWS_PROFILE = $awsProfile
+        $env:AWS_REGION = $awsRegion
+        $env:AWS_DEFAULT_REGION = $awsRegion
+        
+        if (Get-Command uv -ErrorAction SilentlyContinue) {
+            & uv run python apps/api/python_bridge.py
+        } else {
+            & python apps/api/python_bridge.py
+        }
+    } -ArgumentList $Global:Config, $Global:Config.AwsProfile, $Global:Config.AwsRegion
+    
+    Start-Sleep -Seconds 3
+    Write-Success "Python bridge started (Job ID: $($pythonJob.Id))"
+    
+    # Start API server in background
+    Write-Step "2/3 Starting API server..."
+    $apiJob = Start-Job -ScriptBlock {
+        param($port)
+        $env:PORT = $port
+        & pnpm --filter api dev
+    } -ArgumentList $Global:Config.ApiPort
+    
+    Start-Sleep -Seconds 3
+    Write-Success "API server started (Job ID: $($apiJob.Id))"
+    
+    # Start web app in foreground
+    Write-Step "3/3 Starting web app..."
+    Write-Success "All services running!"
+    Write-Host ""
+    Write-ColorOutput "Open browser: http://localhost:$($Global:Config.WebPort)" "Cyan"
+    Write-Host ""
+    
+    try {
+        & $Global:Config.PnpmCmd --filter web dev
+    } finally {
+        Write-Host ""
+        Write-Step "Stopping background services..."
+        Stop-Job -Job $pythonJob, $apiJob
+        Remove-Job -Job $pythonJob, $apiJob
+        Write-Success "All services stopped"
+    }
+}
+
+function Invoke-WebBuild {
+    Write-Header "Building React Web App"
+    
+    if (-not (Test-PnpmInstallation)) {
+        return $false
+    }
+    
+    Write-Step "Building production bundle..."
+    & $Global:Config.PnpmCmd build
+    
+    if ($LASTEXITCODE -eq 0) {
+        Write-Success "Build complete!"
+        Write-Host ""
+        Write-ColorOutput "Output directories:" "Cyan"
+        Write-Host "  Web:  apps/web/dist"
+        Write-Host "  API:  apps/api/dist"
+        return $true
+    } else {
+        Write-Error "Build failed"
+        return $false
+    }
+}
+
+function Invoke-WebClean {
+    Write-Header "Cleaning Node.js Artifacts"
+    
+    Write-Step "Removing node_modules..."
+    Remove-Item -Path "node_modules" -Recurse -Force -ErrorAction SilentlyContinue
+    Remove-Item -Path "apps/web/node_modules" -Recurse -Force -ErrorAction SilentlyContinue
+    Remove-Item -Path "apps/api/node_modules" -Recurse -Force -ErrorAction SilentlyContinue
+    Remove-Item -Path "packages/shared/node_modules" -Recurse -Force -ErrorAction SilentlyContinue
+    Write-Success "node_modules cleaned"
+    
+    Write-Step "Removing build artifacts..."
+    Remove-Item -Path "apps/web/dist" -Recurse -Force -ErrorAction SilentlyContinue
+    Remove-Item -Path "apps/api/dist" -Recurse -Force -ErrorAction SilentlyContinue
+    Write-Success "Build artifacts cleaned"
+    
+    Write-Success "Web cleanup complete"
+}
+
+function Invoke-WebLint {
+    Write-Header "Linting Frontend Code with Biome"
+    
+    if (-not (Test-PnpmInstallation)) {
+        return $false
+    }
+    
+    Write-Step "Running Biome linter on frontend code..."
+    Set-Location "apps/web"
+    & $Global:Config.PnpmCmd lint
+    $result = $LASTEXITCODE
+    Set-Location "../.."
+    
+    if ($result -eq 0) {
+        Write-Success "Frontend linting passed"
+        return $true
+    } else {
+        Write-Warning "Frontend linting found issues"
+        return $false
+    }
+}
+
+function Invoke-WebFormat {
+    Write-Header "Formatting Frontend Code with Biome"
+    
+    if (-not (Test-PnpmInstallation)) {
+        return $false
+    }
+    
+    Write-Step "Running Biome formatter on frontend code..."
+    Set-Location "apps/web"
+    & $Global:Config.PnpmCmd format
+    $result = $LASTEXITCODE
+    Set-Location "../.."
+    
+    if ($result -eq 0) {
+        Write-Success "Frontend formatting complete"
+        return $true
+    } else {
+        Write-Error "Frontend formatting failed"
+        return $false
+    }
+}
+
+function Invoke-WebCheck {
+    Write-Header "Checking and Fixing Frontend Code with Biome"
+    
+    if (-not (Test-PnpmInstallation)) {
+        return $false
+    }
+    
+    Write-Step "Running Biome check with auto-fix..."
+    Set-Location "apps/web"
+    & $Global:Config.PnpmCmd check:fix
+    $result = $LASTEXITCODE
+    Set-Location "../.."
+    
+    if ($result -eq 0) {
+        Write-Success "Frontend check complete"
+        return $true
+    } else {
+        Write-Warning "Frontend check found issues that couldn't be auto-fixed"
+        return $false
+    }
+}
+
+# ============================================================================
+# Main Command Dispatcher
+# ============================================================================
+# ============================================================================
+# Main Command Dispatcher
+# ============================================================================
 switch ($Command.ToLower()) {
     "help" { Show-Help }
     
@@ -980,6 +1261,18 @@ switch ($Command.ToLower()) {
     "aws-whoami" { Show-AwsWhoami }
     "aws-test-bedrock" { Test-BedrockAccess }
     "aws-test-claude" { Test-ClaudeAccess }
+    
+    # React Web App Commands
+    "web-install" { Install-WebDependencies }
+    "web-dev" { Start-WebDev }
+    "web-build" { Invoke-WebBuild }
+    "web-lint" { Invoke-WebLint }
+    "web-format" { Invoke-WebFormat }
+    "web-check" { Invoke-WebCheck }
+    "api-dev" { Start-ApiDev }
+    "python-bridge" { Start-PythonBridge }
+    "web-full" { Start-WebFull }
+    "web-clean" { Invoke-WebClean }
     
     # UV Commands
     "uv-check" { Test-UvInstallation }
@@ -999,9 +1292,6 @@ switch ($Command.ToLower()) {
             Write-Host "Usage: .\make.ps1 add package-name"
         }
     }
-    "run" { Start-Application }
-    "run-ide" { Start-IDEApplication }
-    "run-debug" { Start-ApplicationDebug }
     
     # Testing Commands
     "test" { Invoke-Tests }
@@ -1016,17 +1306,6 @@ switch ($Command.ToLower()) {
     
     # Validation
     "validate" { Invoke-Validate }
-    "quickstart" {
-        Write-Header "ODCS Agent Quickstart"
-        if (Invoke-Setup) {
-            Write-Host ""
-            if (Invoke-Validate) {
-                Write-Host ""
-                Write-ColorOutput "Starting application..." "Cyan"
-                Start-Application
-            }
-        }
-    }
     
     default { 
         Write-Error "Unknown command: $Command"

@@ -10,6 +10,10 @@ sentence-transformers>=2.2.0
 hypothesis>=6.0.0
 python-dotenv>=1.0.0
 
+# FastAPI for Python bridge
+fastapi>=0.104.0
+uvicorn[standard]>=0.24.0
+
 # Development dependencies
 pytest>=7.0.0
 pytest-cov>=4.0.0
