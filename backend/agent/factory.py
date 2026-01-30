@@ -8,10 +8,10 @@ ODCS Agent instances with all necessary dependencies.
 import logging
 from typing import Any
 
-from ..config import Config, get_config
-from ..models.validators import DataContractValidator
-from .odcs_agent import ODCSAgent
-from .tools import ODCSTools
+from backend.config import AppConfig
+from backend.models.validators import DataContractValidator
+from backend.agent.odcs_agent import ODCSAgent
+from backend.agent.tools import ODCSTools
 
 logger = logging.getLogger(__name__)
 
@@ -26,7 +26,7 @@ class AgentFactory:
 
     @staticmethod
     def create_agent(
-        config: Config | None = None,
+        config: AppConfig | None = None,
         validator: DataContractValidator | None = None,
         rag_system: Any | None = None,
         template_system: Any | None = None,
@@ -35,7 +35,7 @@ class AgentFactory:
         Create a fully configured ODCS Agent instance.
 
         Args:
-            config: Configuration object (uses global config if None)
+            config: Configuration object (uses default if None)
             validator: Pydantic validator instance (creates default if None)
             rag_system: RAG system instance (optional)
             template_system: Template system instance (optional)
@@ -47,9 +47,9 @@ class AgentFactory:
             Exception: If agent creation fails
         """
         try:
-            # Use provided config or get global config
+            # Use provided config or create default
             if config is None:
-                config = get_config()
+                config = AppConfig()
 
             # Create default validator if not provided
             if validator is None:
@@ -64,6 +64,7 @@ class AgentFactory:
 
             # Create agent instance
             agent = ODCSAgent(
+                config=config,
                 validator=validator,
                 rag_system=rag_system,
                 template_system=template_system,
@@ -73,12 +74,12 @@ class AgentFactory:
             return agent
 
         except Exception as e:
-            logger.error(f"Failed to create ODCS Agent: {e}")
+            logger.error("Failed to create ODCS Agent: %s", e)
             raise
 
     @staticmethod
     def create_agent_with_fallbacks(
-        config: Config | None = None,
+        config: AppConfig | None = None,
         enable_rag: bool = True,
         enable_templates: bool = True,
     ) -> ODCSAgent:
@@ -89,7 +90,7 @@ class AgentFactory:
         If Bedrock is not available, it raises an error rather than falling back.
 
         Args:
-            config: Configuration object (uses global config if None)
+            config: Configuration object (uses default if None)
             enable_rag: Whether to attempt RAG system initialization
             enable_templates: Whether to attempt template system initialization
 
@@ -100,14 +101,14 @@ class AgentFactory:
             Exception: If Bedrock agent creation fails
         """
         try:
-            # Use provided config or get global config
+            # Use provided config or create default
             if config is None:
-                config = get_config()
+                config = AppConfig()
 
             logger.info(
-                f"Creating ODCS Agent with Bedrock model: {config.llm.model_id}"
+                "Creating ODCS Agent with Bedrock model: %s", config.llm.model_id
             )
-            logger.info(f"AWS Region: {config.llm.region}")
+            logger.info("AWS Region: %s", config.llm.region)
 
             # Verify AWS credentials and Bedrock access
             AgentFactory._verify_bedrock_access(config)
@@ -122,7 +123,7 @@ class AgentFactory:
                     rag_system = AgentFactory._create_rag_system(config)
                     logger.info("RAG system initialized successfully")
                 except Exception as e:
-                    logger.warning(f"RAG system initialization failed: {e}")
+                    logger.warning("RAG system initialization failed: %s", e)
                     # RAG failure is not critical, continue without it
 
             # Attempt to create template system
@@ -132,11 +133,12 @@ class AgentFactory:
                     template_system = AgentFactory._create_template_system(config)
                     logger.info("Template system initialized successfully")
                 except Exception as e:
-                    logger.warning(f"Template system initialization failed: {e}")
+                    logger.warning("Template system initialization failed: %s", e)
                     # Template failure is not critical, continue without it
 
             # Create agent with Bedrock integration
             agent = ODCSAgent(
+                config=config,
                 validator=validator,
                 rag_system=rag_system,
                 template_system=template_system,
@@ -146,11 +148,11 @@ class AgentFactory:
             return agent
 
         except Exception as e:
-            logger.error(f"Failed to create ODCS Agent with Bedrock: {e}")
+            logger.error("Failed to create ODCS Agent with Bedrock: %s", e)
             raise
 
     @staticmethod
-    def _verify_bedrock_access(config: Config) -> None:
+    def _verify_bedrock_access(config: AppConfig) -> None:
         """
         Verify AWS Bedrock access with proper role assumption.
 
@@ -293,12 +295,12 @@ class AgentFactory:
             return DataContractValidator()
 
         except Exception as e:
-            logger.error(f"Failed to create default validator: {e}")
+            logger.error("Failed to create default validator: %s", e)
             raise
 
     @staticmethod
     def _create_rag_system(
-        config: Config, boto_session: Any | None = None
+        config: AppConfig, boto_session: Any | None = None
     ) -> Any | None:
         """Create RAG system instance.
 
@@ -330,7 +332,7 @@ class AgentFactory:
             return None
 
     @staticmethod
-    def _create_template_system(config: Config) -> Any | None:
+    def _create_template_system(config: AppConfig) -> Any | None:
         """Create template system instance.
 
         :param config: Configuration object
@@ -384,11 +386,11 @@ class AgentFactory:
             return template_system
 
         except Exception as e:
-            logger.error(f"Template system creation failed: {e}")
+            logger.error("Template system creation failed: %s", e)
             return None
 
 
-def create_odcs_agent(config: Config | None = None, **kwargs) -> ODCSAgent:
+def create_odcs_agent(config: AppConfig | None = None, **kwargs) -> ODCSAgent:
     """
     Convenience function to create an ODCS Agent instance.
 

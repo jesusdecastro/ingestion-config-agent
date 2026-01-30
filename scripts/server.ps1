@@ -39,57 +39,62 @@ function Start-FullStack {
         return $false
     }
     
-    Write-Step "Starting all services..."
+    Write-Step "Starting all services in separate terminals..."
     Write-Host "  Python Bridge: http://localhost:$($Config.PythonBridgePort)"
     Write-Host "  API Server:    http://localhost:$($Config.ApiPort)"
     Write-Host "  Web App:       http://localhost:$($Config.WebPort)"
     Write-Host ""
-    Write-ColorOutput "This will start 3 processes. Press Ctrl+C to stop all." "Yellow"
+    Write-ColorOutput "Services will start in 3 separate terminal windows" "Yellow"
     Write-Host ""
     
-    # Start Python bridge in background
+    $currentPath = Get-Location
+    
+    # Refresh PATH for subprocesses
+    $env:Path = [System.Environment]::GetEnvironmentVariable("Path","Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path","User")
+    
+    # Start Python bridge in new terminal
     Write-Step "1/3 Starting Python bridge..."
-    $pythonJob = Start-Job -ScriptBlock {
-        param($awsProfile, $awsRegion, $port)
-        $env:AWS_PROFILE = $awsProfile
-        $env:AWS_REGION = $awsRegion
-        $env:AWS_DEFAULT_REGION = $awsRegion
-        
-        if (Get-Command uv -ErrorAction SilentlyContinue) {
-            & uv run python apps/api/python_bridge.py
-        } else {
-            & python apps/api/python_bridge.py
-        }
-    } -ArgumentList $Config.AwsProfile, $Config.AwsRegion, $Config.PythonBridgePort
-    
+    Start-Process powershell -ArgumentList "-NoExit", "-Command", @"
+`$env:AWS_PROFILE = '$($Config.AwsProfile)'
+`$env:AWS_REGION = '$($Config.AwsRegion)'
+`$env:AWS_DEFAULT_REGION = '$($Config.AwsRegion)'
+cd '$currentPath'
+uv run python apps/api/python_bridge.py
+"@
     Start-Sleep -Seconds 3
-    Write-Success "Python bridge started (Job ID: $($pythonJob.Id))"
+    Write-Success "Python bridge started in new terminal"
     
-    # Start API server in background
+    # Start API server in new terminal
     Write-Step "2/3 Starting API server..."
-    $apiJob = Start-Job -ScriptBlock {
-        param($port)
-        $env:PORT = $port
-        & pnpm --filter api dev
-    } -ArgumentList $Config.ApiPort
-    
+    Start-Process powershell -ArgumentList "-NoExit", "-Command", @"
+`$env:PORT = '$($Config.ApiPort)'
+`$env:Path = [System.Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [System.Environment]::GetEnvironmentVariable('Path','User')
+cd '$currentPath'
+pnpm --filter api dev
+"@
     Start-Sleep -Seconds 3
-    Write-Success "API server started (Job ID: $($apiJob.Id))"
+    Write-Success "API server started in new terminal"
     
-    # Start web app in foreground
-    Write-Step "3/3 Starting web app..."
-    Write-Success "All services running!"
-    Write-Host ""
-    Write-ColorOutput "Open browser: http://localhost:$($Config.WebPort)" "Cyan"
-    Write-Host ""
+    # Start web app in new terminal
+    Write-Step "3/3 Starting React frontend..."
+    Start-Process powershell -ArgumentList "-NoExit", "-Command", @"
+`$env:Path = [System.Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [System.Environment]::GetEnvironmentVariable('Path','User')
+cd '$currentPath'
+pnpm --filter web dev
+"@
+    Start-Sleep -Seconds 2
+    Write-Success "React frontend started in new terminal"
     
-    try {
-        & $Config.PnpmCmd --filter web dev
-    } finally {
-        Write-Host ""
-        Write-Step "Stopping background services..."
-        Stop-Job -Job $pythonJob, $apiJob -ErrorAction SilentlyContinue
-        Remove-Job -Job $pythonJob, $apiJob -ErrorAction SilentlyContinue
-        Write-Success "All services stopped"
-    }
+    Write-Host ""
+    Write-Success "All services started successfully!"
+    Write-Host ""
+    Write-ColorOutput "Access the application at: http://localhost:$($Config.WebPort)" "Cyan"
+    Write-Host ""
+    Write-ColorOutput "Services are running in separate terminal windows:" "Yellow"
+    Write-Host "  - Python Bridge: http://localhost:$($Config.PythonBridgePort)"
+    Write-Host "  - Node.js API: http://localhost:$($Config.ApiPort)"
+    Write-Host "  - React Frontend: http://localhost:$($Config.WebPort)"
+    Write-Host ""
+    Write-ColorOutput "To stop all services, close the individual terminal windows" "Yellow"
+    Write-Host ""
 }

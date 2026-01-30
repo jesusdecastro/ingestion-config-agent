@@ -12,8 +12,8 @@ from typing import Any, Dict, List, Optional, Union
 from strands import Agent, tool
 from strands.models import BedrockModel
 
-from ..config import get_config
-from ..models import (
+from backend.config import AppConfig
+from backend.models import (
     AgentResponse,
     DataContractValidator,
     ODCSSection,
@@ -22,7 +22,7 @@ from ..models import (
     ValidationError,
     ValidationResult,
 )
-from ..models.agent_models import ODCSProposal
+from backend.models.agent_models import ODCSProposal
 
 logger = logging.getLogger(__name__)
 
@@ -43,6 +43,7 @@ class ODCSAgent:
         validator: Optional[DataContractValidator] = None,
         rag_system: Optional[Any] = None,
         template_system: Optional[Any] = None,
+        config: Optional[AppConfig] = None,
     ):
         """
         Initialize ODCS Agent.
@@ -51,8 +52,9 @@ class ODCSAgent:
             validator: Pydantic validator for DataContract validation
             rag_system: RAG system for knowledge retrieval
             template_system: Template management system
+            config: Configuration object (creates default if None)
         """
-        self.config = get_config()
+        self.config = config if config is not None else AppConfig()
         self.validator = validator
         self.rag_system = rag_system
         self.template_system = template_system

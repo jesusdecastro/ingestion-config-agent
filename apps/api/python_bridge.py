@@ -10,8 +10,8 @@ from pathlib import Path
 from datetime import datetime
 from typing import Optional
 
-# Add backend to path
-sys.path.insert(0, str(Path(__file__).parent.parent.parent / "backend"))
+# Add project root to path
+sys.path.insert(0, str(Path(__file__).parent.parent.parent))
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
@@ -21,13 +21,9 @@ import boto3
 from botocore.exceptions import ClientError, NoCredentialsError
 
 from backend.config import AppConfig
-
-# Load configuration
-config = AppConfig()
-
-from models.odcs_models import DataContract
-from agent.factory import create_odcs_agent
-from models.agent_models import ODCSProposal
+from backend.models.odcs_models import DataContract
+from backend.agent.factory import create_odcs_agent
+from backend.models.agent_models import ODCSProposal
 
 # Configure logging
 logging.basicConfig(level=logging.INFO)
