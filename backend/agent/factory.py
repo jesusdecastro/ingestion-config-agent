@@ -108,7 +108,7 @@ class AgentFactory:
             logger.info(
                 "Creating ODCS Agent with Bedrock model: %s", config.llm.model_id
             )
-            logger.info("AWS Region: %s", config.llm.region)
+            logger.info("AWS Region: %s", config.aws.region)
 
             # Verify AWS credentials and Bedrock access
             AgentFactory._verify_bedrock_access(config)
@@ -185,7 +185,7 @@ class AgentFactory:
                 session = boto3.Session(profile_name=aws_profile)
 
                 # Test STS access to verify credentials
-                sts = session.client("sts", region_name=config.llm.region)
+                sts = session.client("sts", region_name=config.aws.region)
                 try:
                     identity = sts.get_caller_identity()
                     logger.info(
@@ -208,7 +208,7 @@ class AgentFactory:
                     raise
 
                 # Test Bedrock access
-                bedrock = session.client("bedrock", region_name=config.llm.region)
+                bedrock = session.client("bedrock", region_name=config.aws.region)
 
                 # Verify basic Bedrock access by listing models
                 try:
@@ -228,12 +228,12 @@ class AgentFactory:
                     raise
 
                 # Test inference profile access
-                session.client("bedrock-runtime", region_name=config.llm.region)
+                session.client("bedrock-runtime", region_name=config.aws.region)
                 inference_profile_id = config.llm.model_id
                 logger.info(
                     "Bedrock runtime client created for: %s", inference_profile_id
                 )
-                logger.info("Bedrock access verified in region: %s", config.llm.region)
+                logger.info("Bedrock access verified in region: %s", config.aws.region)
 
                 # Success - exit retry loop
                 return
@@ -320,7 +320,7 @@ class AgentFactory:
                 use_faiss=True,
                 use_bedrock_embeddings=True,
                 boto_session=boto_session,
-                aws_region=config.llm.region,  # Use region from LLM config
+                aws_region=config.aws.region,
                 model_name="amazon.titan-embed-text-v2:0",
             )
 

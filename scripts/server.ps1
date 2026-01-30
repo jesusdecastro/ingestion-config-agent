@@ -59,7 +59,10 @@ function Start-FullStack {
 `$env:AWS_REGION = '$($Config.AwsRegion)'
 `$env:AWS_DEFAULT_REGION = '$($Config.AwsRegion)'
 cd '$currentPath'
-uv run python apps/api/python_bridge.py
+Write-Host 'Activating Python virtual environment...' -ForegroundColor Cyan
+.\.venv\Scripts\Activate.ps1
+Write-Host 'Starting Python bridge on port 8000...' -ForegroundColor Green
+python apps/api/python_bridge.py
 "@
     Start-Sleep -Seconds 3
     Write-Success "Python bridge started in new terminal"
@@ -68,9 +71,9 @@ uv run python apps/api/python_bridge.py
     Write-Step "2/3 Starting API server..."
     Start-Process powershell -ArgumentList "-NoExit", "-Command", @"
 `$env:PORT = '$($Config.ApiPort)'
-`$env:Path = [System.Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [System.Environment]::GetEnvironmentVariable('Path','User')
 cd '$currentPath'
-pnpm --filter api dev
+Write-Host 'Starting Node.js API server on port $($Config.ApiPort)...' -ForegroundColor Green
+npm --prefix apps/api run dev
 "@
     Start-Sleep -Seconds 3
     Write-Success "API server started in new terminal"
@@ -78,9 +81,9 @@ pnpm --filter api dev
     # Start web app in new terminal
     Write-Step "3/3 Starting React frontend..."
     Start-Process powershell -ArgumentList "-NoExit", "-Command", @"
-`$env:Path = [System.Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [System.Environment]::GetEnvironmentVariable('Path','User')
 cd '$currentPath'
-pnpm --filter web dev
+Write-Host 'Starting React frontend on port $($Config.WebPort)...' -ForegroundColor Green
+npm --prefix apps/web run dev
 "@
     Start-Sleep -Seconds 2
     Write-Success "React frontend started in new terminal"
