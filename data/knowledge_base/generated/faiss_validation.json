@@ -1,0 +1,52 @@
+{
+  "total_queries": 5,
+  "successful_queries": 5,
+  "average_latency_ms": 43.12,
+  "queries": [
+    {
+      "query": "What is the contract ID field?",
+      "latency_ms": 39.42,
+      "results_count": 5,
+      "top_result": [
+        "metadata.id",
+        0.7551513910293579
+      ]
+    },
+    {
+      "query": "How do I configure scheduling?",
+      "latency_ms": 59.24,
+      "results_count": 5,
+      "top_result": [
+        "scheduling.timeout",
+        0.7797675132751465
+      ]
+    },
+    {
+      "query": "What are the ingestion types?",
+      "latency_ms": 39.25,
+      "results_count": 5,
+      "top_result": [
+        "ingestion.type",
+        0.7154008150100708
+      ]
+    },
+    {
+      "query": "What is the metadata section?",
+      "latency_ms": 36.73,
+      "results_count": 5,
+      "top_result": [
+        "metadata.tags",
+        0.7468820214271545
+      ]
+    },
+    {
+      "query": "How do I set up technical ingestion?",
+      "latency_ms": 40.94,
+      "results_count": 5,
+      "top_result": [
+        "ingestion.mode",
+        0.7068456411361694
+      ]
+    }
+  ]
+}

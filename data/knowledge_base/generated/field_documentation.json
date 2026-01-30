@@ -1,0 +1,512 @@
+[
+  {
+    "id": "metadata.api_version",
+    "section": "metadata",
+    "field": "api_version",
+    "title": "Api Version",
+    "description": "Contract standard version",
+    "type": "<class 'str'>",
+    "required": true,
+    "default": "PydanticUndefined",
+    "validation_rules": [
+      "Required field - must be provided",
+      "Must be a valid string"
+    ],
+    "examples": [
+      "v1",
+      "v2",
+      "v2.1"
+    ],
+    "best_practices": [
+      "Use the latest stable API version",
+      "Check compatibility when upgrading"
+    ],
+    "related_fields": [
+      "metadata.kind"
+    ]
+  },
+  {
+    "id": "metadata.kind",
+    "section": "metadata",
+    "field": "kind",
+    "title": "Kind",
+    "description": "Contract type (e.g., DataContract)",
+    "type": "<class 'str'>",
+    "required": true,
+    "default": "PydanticUndefined",
+    "validation_rules": [
+      "Required field - must be provided",
+      "Must be a valid string"
+    ],
+    "examples": [
+      "DataContract"
+    ],
+    "best_practices": [],
+    "related_fields": []
+  },
+  {
+    "id": "metadata.id",
+    "section": "metadata",
+    "field": "id",
+    "title": "Id",
+    "description": "Unique contract identifier",
+    "type": "<class 'str'>",
+    "required": true,
+    "default": "PydanticUndefined",
+    "validation_rules": [
+      "Required field - must be provided",
+      "Must be a valid string"
+    ],
+    "examples": [
+      "customer-data-v1",
+      "sales-analytics",
+      "user-behavior-tracking"
+    ],
+    "best_practices": [
+      "Use kebab-case for consistency",
+      "Include version suffix for iterative contracts",
+      "Make it descriptive of the data content"
+    ],
+    "related_fields": [
+      "metadata.version",
+      "metadata.owner"
+    ]
+  },
+  {
+    "id": "metadata.version",
+    "section": "metadata",
+    "field": "version",
+    "title": "Version",
+    "description": "Contract version",
+    "type": "<class 'str'>",
+    "required": true,
+    "default": "PydanticUndefined",
+    "validation_rules": [
+      "Required field - must be provided",
+      "Must be a valid string"
+    ],
+    "examples": [
+      "1.0.0",
+      "2.1.3",
+      "0.9.0-beta"
+    ],
+    "best_practices": [
+      "Follow semantic versioning (major.minor.patch)",
+      "Increment major version for breaking changes",
+      "Document version changes in changelog"
+    ],
+    "related_fields": [
+      "metadata.id",
+      "metadata.status"
+    ]
+  },
+  {
+    "id": "metadata.status",
+    "section": "metadata",
+    "field": "status",
+    "title": "Status",
+    "description": "Contract status (active, deprecated)",
+    "type": "<class 'str'>",
+    "required": true,
+    "default": "PydanticUndefined",
+    "validation_rules": [
+      "Required field - must be provided",
+      "Must be a valid string"
+    ],
+    "examples": [
+      "draft",
+      "active",
+      "deprecated"
+    ],
+    "best_practices": [
+      "Start with 'draft' for new contracts",
+      "Move to 'active' after validation",
+      "Use 'deprecated' before removal"
+    ],
+    "related_fields": [
+      "metadata.version"
+    ]
+  },
+  {
+    "id": "metadata.description",
+    "section": "metadata",
+    "field": "description",
+    "title": "Description",
+    "description": "Purpose and use of the contract",
+    "type": "str | None",
+    "required": false,
+    "default": null,
+    "validation_rules": [
+      "Must be a valid string"
+    ],
+    "examples": [],
+    "best_practices": [],
+    "related_fields": []
+  },
+  {
+    "id": "metadata.tags",
+    "section": "metadata",
+    "field": "tags",
+    "title": "Tags",
+    "description": "Classification tags",
+    "type": "list[str] | None",
+    "required": false,
+    "default": null,
+    "validation_rules": [
+      "Must be a valid string"
+    ],
+    "examples": [],
+    "best_practices": [],
+    "related_fields": []
+  },
+  {
+    "id": "metadata.owner",
+    "section": "metadata",
+    "field": "owner",
+    "title": "Owner",
+    "description": "Team responsible for the contract",
+    "type": "<class 'str'>",
+    "required": true,
+    "default": "PydanticUndefined",
+    "validation_rules": [
+      "Required field - must be provided",
+      "Must be a valid string"
+    ],
+    "examples": [
+      "data-engineering",
+      "analytics-team",
+      "customer-insights"
+    ],
+    "best_practices": [],
+    "related_fields": []
+  },
+  {
+    "id": "metadata.contact",
+    "section": "metadata",
+    "field": "contact",
+    "title": "Contact",
+    "description": "Contact email for support",
+    "type": "<class 'str'>",
+    "required": true,
+    "default": "PydanticUndefined",
+    "validation_rules": [
+      "Required field - must be provided",
+      "Must be a valid string"
+    ],
+    "examples": [
+      "data-team@company.com",
+      "analytics@company.com"
+    ],
+    "best_practices": [],
+    "related_fields": []
+  },
+  {
+    "id": "scheduling.scheduler",
+    "section": "scheduling",
+    "field": "scheduler",
+    "title": "Scheduler",
+    "description": "Orchestration tool used",
+    "type": "<class 'str'>",
+    "required": true,
+    "default": "PydanticUndefined",
+    "validation_rules": [
+      "Required field - must be provided",
+      "Must be a valid string"
+    ],
+    "examples": [
+      "airflow",
+      "databricks",
+      "aws-step-functions"
+    ],
+    "best_practices": [
+      "Choose scheduler based on your infrastructure",
+      "Ensure scheduler is properly configured",
+      "Test scheduling logic before production"
+    ],
+    "related_fields": []
+  },
+  {
+    "id": "scheduling.schedule",
+    "section": "scheduling",
+    "field": "schedule",
+    "title": "Schedule",
+    "description": "Frequency and dependencies",
+    "type": "dict[str, Any]",
+    "required": true,
+    "default": "PydanticUndefined",
+    "validation_rules": [
+      "Required field - must be provided",
+      "Must be a valid string"
+    ],
+    "examples": [
+      "{\"cron\": \"0 2 * * *\"}",
+      "{\"interval\": \"daily\"}"
+    ],
+    "best_practices": [
+      "Use cron expressions for precise timing",
+      "Consider timezone implications",
+      "Test schedule patterns thoroughly"
+    ],
+    "related_fields": [
+      "scheduling.timeout",
+      "scheduling.dependencies"
+    ]
+  },
+  {
+    "id": "scheduling.timeout",
+    "section": "scheduling",
+    "field": "timeout",
+    "title": "Timeout",
+    "description": "Maximum execution time",
+    "type": "int | None",
+    "required": false,
+    "default": null,
+    "validation_rules": [
+      "Must be a valid integer"
+    ],
+    "examples": [],
+    "best_practices": [],
+    "related_fields": [
+      "scheduling.schedule"
+    ]
+  },
+  {
+    "id": "scheduling.dependencies",
+    "section": "scheduling",
+    "field": "dependencies",
+    "title": "Dependencies",
+    "description": "IN and OUT conditions",
+    "type": "dict[str, Any] | None",
+    "required": false,
+    "default": null,
+    "validation_rules": [
+      "Must be a valid string"
+    ],
+    "examples": [],
+    "best_practices": [],
+    "related_fields": [
+      "scheduling.schedule"
+    ]
+  },
+  {
+    "id": "scheduling.execution_window",
+    "section": "scheduling",
+    "field": "execution_window",
+    "title": "Execution Window",
+    "description": "Allowed execution time window",
+    "type": "dict[str, Any] | None",
+    "required": false,
+    "default": null,
+    "validation_rules": [
+      "Must be a valid string"
+    ],
+    "examples": [],
+    "best_practices": [],
+    "related_fields": []
+  },
+  {
+    "id": "ingestion.type",
+    "section": "ingestion",
+    "field": "type",
+    "title": "Type",
+    "description": "Type of ingestion to perform",
+    "type": "<enum 'IngestionType'>",
+    "required": true,
+    "default": "PydanticUndefined",
+    "validation_rules": [
+      "Required field - must be provided"
+    ],
+    "examples": [
+      "snapshot",
+      "accumulation",
+      "consolidation",
+      "scd2"
+    ],
+    "best_practices": [
+      "Choose type based on data characteristics",
+      "Snapshot for full refreshes",
+      "Incremental for append-only data"
+    ],
+    "related_fields": [
+      "ingestion.mode"
+    ]
+  },
+  {
+    "id": "ingestion.mode",
+    "section": "ingestion",
+    "field": "mode",
+    "title": "Mode",
+    "description": "Mode of data extraction",
+    "type": "<enum 'IngestionMode'>",
+    "required": true,
+    "default": "PydanticUndefined",
+    "validation_rules": [
+      "Required field - must be provided"
+    ],
+    "examples": [
+      "full",
+      "incremental"
+    ],
+    "best_practices": [
+      "Full mode for complete data loads",
+      "Incremental for delta processing",
+      "Consider performance implications"
+    ],
+    "related_fields": [
+      "ingestion.type",
+      "ingestion.accept_empty"
+    ]
+  },
+  {
+    "id": "ingestion.accept_empty",
+    "section": "ingestion",
+    "field": "accept_empty",
+    "title": "Accept Empty",
+    "description": "Whether to accept empty result sets",
+    "type": "<class 'bool'>",
+    "required": false,
+    "default": null,
+    "validation_rules": [],
+    "examples": [
+      "true",
+      "false"
+    ],
+    "best_practices": [],
+    "related_fields": []
+  },
+  {
+    "id": "technical_ingestion.environment",
+    "section": "technical_ingestion",
+    "field": "environment",
+    "title": "Environment",
+    "description": "Environment configuration",
+    "type": "dict[str, Any]",
+    "required": true,
+    "default": "PydanticUndefined",
+    "validation_rules": [
+      "Required field - must be provided",
+      "Must be a valid string"
+    ],
+    "examples": [],
+    "best_practices": [],
+    "related_fields": []
+  },
+  {
+    "id": "technical_ingestion.source",
+    "section": "technical_ingestion",
+    "field": "source",
+    "title": "Source",
+    "description": "Source connection parameters",
+    "type": "dict[str, Any]",
+    "required": true,
+    "default": "PydanticUndefined",
+    "validation_rules": [
+      "Required field - must be provided",
+      "Must be a valid string"
+    ],
+    "examples": [],
+    "best_practices": [],
+    "related_fields": []
+  },
+  {
+    "id": "technical_ingestion.target",
+    "section": "technical_ingestion",
+    "field": "target",
+    "title": "Target",
+    "description": "Target parameters",
+    "type": "dict[str, Any]",
+    "required": true,
+    "default": "PydanticUndefined",
+    "validation_rules": [
+      "Required field - must be provided",
+      "Must be a valid string"
+    ],
+    "examples": [],
+    "best_practices": [],
+    "related_fields": []
+  },
+  {
+    "id": "functional_ingestion.environment",
+    "section": "functional_ingestion",
+    "field": "environment",
+    "title": "Environment",
+    "description": "Environment configuration",
+    "type": "dict[str, Any]",
+    "required": true,
+    "default": "PydanticUndefined",
+    "validation_rules": [
+      "Required field - must be provided",
+      "Must be a valid string"
+    ],
+    "examples": [],
+    "best_practices": [],
+    "related_fields": []
+  },
+  {
+    "id": "functional_ingestion.ingestion",
+    "section": "functional_ingestion",
+    "field": "ingestion",
+    "title": "Ingestion",
+    "description": "Process parameters",
+    "type": "dict[str, Any]",
+    "required": true,
+    "default": "PydanticUndefined",
+    "validation_rules": [
+      "Required field - must be provided",
+      "Must be a valid string"
+    ],
+    "examples": [],
+    "best_practices": [],
+    "related_fields": []
+  },
+  {
+    "id": "functional_ingestion.source",
+    "section": "functional_ingestion",
+    "field": "source",
+    "title": "Source",
+    "description": "Source file information",
+    "type": "dict[str, Any]",
+    "required": true,
+    "default": "PydanticUndefined",
+    "validation_rules": [
+      "Required field - must be provided",
+      "Must be a valid string"
+    ],
+    "examples": [],
+    "best_practices": [],
+    "related_fields": []
+  },
+  {
+    "id": "functional_ingestion.target",
+    "section": "functional_ingestion",
+    "field": "target",
+    "title": "Target",
+    "description": "Output table details",
+    "type": "dict[str, Any]",
+    "required": true,
+    "default": "PydanticUndefined",
+    "validation_rules": [
+      "Required field - must be provided",
+      "Must be a valid string"
+    ],
+    "examples": [],
+    "best_practices": [],
+    "related_fields": []
+  },
+  {
+    "id": "functional_ingestion.anonymization",
+    "section": "functional_ingestion",
+    "field": "anonymization",
+    "title": "Anonymization",
+    "description": "Anonymization configuration",
+    "type": "dict[str, Any] | None",
+    "required": false,
+    "default": null,
+    "validation_rules": [
+      "Must be a valid string"
+    ],
+    "examples": [],
+    "best_practices": [],
+    "related_fields": []
+  }
+]
