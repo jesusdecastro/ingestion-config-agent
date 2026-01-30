@@ -13,7 +13,7 @@ export interface ContractMetadata {
 
 interface ContractState {
   metadata: ContractMetadata;
-  
+
   // Actions
   updateMetadata: (updates: Partial<ContractMetadata>) => void;
   setName: (name: string) => void;
@@ -38,7 +38,7 @@ export const useContractStore = create<ContractState>()(
   persist(
     (set) => ({
       metadata: defaultMetadata,
-      
+
       updateMetadata: (updates) =>
         set((state) => ({
           metadata: {
@@ -47,7 +47,7 @@ export const useContractStore = create<ContractState>()(
             modifiedAt: new Date().toISOString(),
           },
         })),
-      
+
       setName: (name) =>
         set((state) => ({
           metadata: {
@@ -56,7 +56,7 @@ export const useContractStore = create<ContractState>()(
             modifiedAt: new Date().toISOString(),
           },
         })),
-      
+
       setDescription: (description) =>
         set((state) => ({
           metadata: {
@@ -65,7 +65,7 @@ export const useContractStore = create<ContractState>()(
             modifiedAt: new Date().toISOString(),
           },
         })),
-      
+
       setOwner: (owner) =>
         set((state) => ({
           metadata: {
@@ -74,7 +74,7 @@ export const useContractStore = create<ContractState>()(
             modifiedAt: new Date().toISOString(),
           },
         })),
-      
+
       addTag: (tag) =>
         set((state) => ({
           metadata: {
@@ -83,7 +83,7 @@ export const useContractStore = create<ContractState>()(
             modifiedAt: new Date().toISOString(),
           },
         })),
-      
+
       removeTag: (tag) =>
         set((state) => ({
           metadata: {
@@ -92,7 +92,7 @@ export const useContractStore = create<ContractState>()(
             modifiedAt: new Date().toISOString(),
           },
         })),
-      
+
       resetMetadata: () =>
         set({
           metadata: {

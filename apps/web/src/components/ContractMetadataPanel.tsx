@@ -27,20 +27,29 @@ export function ContractMetadataPanel() {
     <div className="bg-white border-b border-gray-200">
       {/* Collapsed Header */}
       <button
+        type="button"
         onClick={() => setIsExpanded(!isExpanded)}
         className="w-full px-6 py-3 flex items-center justify-between hover:bg-gray-50 transition-colors"
       >
         <div className="flex items-center gap-3">
           <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-blue-500 to-blue-600 flex items-center justify-center">
-            <svg className="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            <svg
+              className="w-5 h-5 text-white"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
+              />
             </svg>
           </div>
           <div className="text-left">
             <h3 className="text-sm font-bold text-gray-900">{metadata.name}</h3>
-            <p className="text-xs text-gray-500">
-              {metadata.description || 'No description'}
-            </p>
+            <p className="text-xs text-gray-500">{metadata.description || 'No description'}</p>
           </div>
         </div>
         <svg
@@ -58,10 +67,11 @@ export function ContractMetadataPanel() {
         <div className="px-6 pb-4 space-y-4 border-t border-gray-100">
           {/* Name */}
           <div>
-            <label className="block text-xs font-medium text-gray-700 mb-1">
+            <label htmlFor="contract-name" className="block text-xs font-medium text-gray-700 mb-1">
               Contract Name
             </label>
             <input
+              id="contract-name"
               type="text"
               value={metadata.name}
               onChange={(e) => setName(e.target.value)}
@@ -72,10 +82,14 @@ export function ContractMetadataPanel() {
 
           {/* Description */}
           <div>
-            <label className="block text-xs font-medium text-gray-700 mb-1">
+            <label
+              htmlFor="contract-description"
+              className="block text-xs font-medium text-gray-700 mb-1"
+            >
               Description
             </label>
             <textarea
+              id="contract-description"
               value={metadata.description}
               onChange={(e) => setDescription(e.target.value)}
               rows={2}
@@ -86,10 +100,14 @@ export function ContractMetadataPanel() {
 
           {/* Owner */}
           <div>
-            <label className="block text-xs font-medium text-gray-700 mb-1">
+            <label
+              htmlFor="contract-owner"
+              className="block text-xs font-medium text-gray-700 mb-1"
+            >
               Owner / Team
             </label>
             <input
+              id="contract-owner"
               type="text"
               value={metadata.owner}
               onChange={(e) => setOwner(e.target.value)}
@@ -100,10 +118,8 @@ export function ContractMetadataPanel() {
 
           {/* Tags */}
           <div>
-            <label className="block text-xs font-medium text-gray-700 mb-1">
-              Tags
-            </label>
-            <div className="flex flex-wrap gap-2 mb-2">
+            <div className="block text-xs font-medium text-gray-700 mb-1">Tags</div>
+            <div className="flex flex-wrap gap-2 mb-2" aria-label="Tags list">
               {metadata.tags.map((tag) => (
                 <span
                   key={tag}
@@ -111,11 +127,17 @@ export function ContractMetadataPanel() {
                 >
                   {tag}
                   <button
+                    type="button"
                     onClick={() => removeTag(tag)}
                     className="hover:text-red-900"
+                    aria-label={`Remove tag ${tag}`}
                   >
                     <svg className="w-3 h-3" fill="currentColor" viewBox="0 0 20 20">
-                      <path fillRule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clipRule="evenodd" />
+                      <path
+                        fillRule="evenodd"
+                        d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z"
+                        clipRule="evenodd"
+                      />
                     </svg>
                   </button>
                 </span>
@@ -129,8 +151,10 @@ export function ContractMetadataPanel() {
                 onKeyPress={(e) => e.key === 'Enter' && handleAddTag()}
                 className="flex-1 px-3 py-1.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-transparent text-sm"
                 placeholder="Add tag..."
+                aria-label="Add new tag"
               />
               <button
+                type="button"
                 onClick={handleAddTag}
                 className="px-3 py-1.5 bg-red-600 text-white rounded-lg hover:bg-red-700 text-sm font-medium"
               >
