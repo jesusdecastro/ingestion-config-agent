@@ -134,8 +134,14 @@ Load-EnvFile
 Write-Header "Checking AWS Credentials"
 
 $awsProfile = $env:AWS_PROFILE
+$awsSsoProfile = $env:AWS_SSO_PROFILE
+
 if (-not $awsProfile) {
-    $awsProfile = "default"
+    $awsProfile = "tribu-aws"
+}
+
+if (-not $awsSsoProfile) {
+    $awsSsoProfile = "GR_Data"
 }
 
 try {
@@ -147,9 +153,9 @@ try {
         Write-Info "User: $($identityJson.Arn)"
     } else {
         Write-ErrorMsg "AWS credentials invalid or expired"
-        Write-Info "Attempting AWS SSO login for profile: $awsProfile..."
+        Write-Info "Attempting AWS SSO login for profile: $awsSsoProfile..."
         
-        aws sso login --profile $awsProfile
+        aws sso login --profile $awsSsoProfile
         
         if ($LASTEXITCODE -eq 0) {
             Write-Success "AWS SSO login successful"

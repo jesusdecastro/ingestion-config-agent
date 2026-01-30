@@ -9,6 +9,7 @@ import boto3
 import numpy as np
 from botocore.exceptions import ClientError
 
+from ..config import config
 from ..models.base import ODCSBaseModel
 
 logger = logging.getLogger(__name__)
@@ -55,10 +56,15 @@ class BedrockEmbeddingEngine:
                         "bedrock-runtime", region_name=self.config.region_name
                     )
                 else:
-                    self._client = boto3.client(
+                    # Create session with AWS profile from config
+                    session = boto3.Session(profile_name=config.aws.profile)
+                    self._client = session.client(
                         "bedrock-runtime", region_name=self.config.region_name
                     )
-                logger.info("Bedrock runtime client created successfully")
+                logger.info(
+                    "Bedrock runtime client created successfully "
+                    f"(profile: {config.aws.profile})"
+                )
             except Exception as exc:
                 logger.error("Failed to create Bedrock client: %s", exc)
                 raise RuntimeError(f"Failed to create Bedrock client: {exc}") from exc

@@ -72,10 +72,10 @@ def cmd_test_bedrock(args: argparse.Namespace) -> int:
 
         config = get_config()
 
-        # Create Bedrock client
-        session = boto3.Session()
+        # Create Bedrock client with AWS profile
+        session = boto3.Session(profile_name=config.aws.profile)
         bedrock_client = session.client(
-            "bedrock-runtime", region_name=config.llm.region
+            "bedrock-runtime", region_name=config.aws.bedrock_region
         )
 
         # Test with a simple model invocation (this will fail if model access is not enabled)
@@ -89,6 +89,8 @@ def cmd_test_bedrock(args: argparse.Namespace) -> int:
 
             print("✅ Bedrock connectivity test successful")
             print(f"✅ Model {config.llm.model_id} is accessible")
+            print(f"✅ AWS Profile: {config.aws.profile}")
+            print(f"✅ Region: {config.aws.bedrock_region}")
             return 0
 
         except ClientError as e:
@@ -100,7 +102,8 @@ def cmd_test_bedrock(args: argparse.Namespace) -> int:
                 print("Please enable model access in AWS Bedrock console")
             elif error_code == "AccessDeniedException":
                 print("❌ Access denied to Bedrock service")
-                print("Check your AWS credentials and IAM permissions")
+                print(f"Check your AWS credentials for profile: {config.aws.profile}")
+                print("Check your IAM permissions")
             else:
                 print(
                     f"❌ Bedrock error: {error_code} - {e.response['Error']['Message']}"
