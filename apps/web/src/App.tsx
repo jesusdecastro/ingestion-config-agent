@@ -1,4 +1,4 @@
-import { Route, Routes, Navigate } from 'react-router-dom';
+import { Route, Routes } from 'react-router-dom';
 import { Layout } from './components/layouts/Layout';
 import { EditorPage } from './pages/EditorPage';
 import { ProjectsPage } from './pages/ProjectsPage';
@@ -10,7 +10,7 @@ function App() {
   return (
     <Layout>
       <Routes>
-        <Route path="/" element={<Navigate to="/editor" replace />} />
+        <Route path="/" element={<WelcomePage />} />
         <Route path="/setup" element={<SetupPage />} />
         <Route path="/projects" element={<ProjectsPage />} />
         <Route path="/templates" element={<TemplatesPage />} />
