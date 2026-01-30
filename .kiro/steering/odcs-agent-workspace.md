@@ -4,14 +4,16 @@ inclusion: always
 
 # ODCS Agent Workspace
 
-**Stack**: Python 3.11+ | Streamlit | AWS Bedrock | Strands Agents  
+**Stack**: Python 3.11+ | React + TypeScript | AWS Bedrock | Strands Agents  
 **Focus**: AI-powered ODCS DataContract generation and validation
 
 ## Core Paths
 
 ### Implementation
-- **Source**: `src/odcs_agent/` (models, agent, interface, rag, storage)
-- **Tests**: `tests/` (unit, property, integration)
+- **Backend**: `backend/` (models, agent, rag, storage, tests)
+- **Frontend**: `apps/web/` (React TypeScript application)
+- **API**: `apps/api/` (Node.js API server)
+- **Bridge**: `apps/api/python_bridge.py` (FastAPI Python bridge)
 
 ### Documentation  
 - **Design**: `docs/design/` - Architecture, RAG system, deployment
@@ -24,12 +26,17 @@ inclusion: always
 
 ## Component Structure
 ```
-models/     # Pydantic ODCS models and validators
-agent/      # Strands Agent implementation with tools  
-interface/  # Streamlit web interface components
-rag/        # RAG system for ODCS knowledge retrieval
-storage/    # Storage abstraction (local/S3)
-templates/  # ODCS template management
+backend/
+├── models/     # Pydantic ODCS models and validators
+├── agent/      # Strands Agent implementation with tools  
+├── rag/        # RAG system for ODCS knowledge retrieval
+├── storage/    # Storage abstraction (local/S3)
+├── templates/  # ODCS template management
+└── tests/      # All tests (unit, integration, property)
+
+apps/
+├── web/        # React TypeScript frontend
+└── api/        # Node.js API server + Python bridge
 ```
 
 ## Build System
@@ -42,12 +49,12 @@ templates/  # ODCS template management
 # ✅ CORRECT - Use make.ps1
 .\make.ps1 test
 .\make.ps1 format
-.\make.ps1 run-ide
+.\make.ps1 web-full
 
 # ❌ WRONG - Don't use direct commands
 pytest
-black src/
-streamlit run run_ide.py
+black backend/
+pnpm dev
 ```
 
 ### Available Commands
@@ -55,21 +62,24 @@ streamlit run run_ide.py
 ```powershell
 # Setup and installation
 .\make.ps1 setup          # Complete environment setup
-.\make.ps1 install        # Install dependencies
-.\make.ps1 sync           # Sync with uv.lock
+.\make.ps1 install        # Install Python dependencies
+.\make.ps1 web-install    # Install Node.js dependencies
 
 # Running
-.\make.ps1 run-ide        # Start IDE interface
-.\make.ps1 run-debug      # Start with debug logging
+.\make.ps1 web-full       # Start full stack (Python + API + Web)
+.\make.ps1 web-dev        # Start React web app only
+.\make.ps1 api-dev        # Start Node.js API only
+.\make.ps1 python-bridge  # Start Python bridge only
 
 # Testing
-.\make.ps1 test           # Run all tests
+.\make.ps1 test           # Run all Python tests
 .\make.ps1 test-unit      # Unit tests only
 .\make.ps1 test-coverage  # With coverage report
 
 # Code quality
-.\make.ps1 format         # Format code
-.\make.ps1 lint           # Check quality
+.\make.ps1 format         # Format Python code
+.\make.ps1 lint           # Check Python quality
+.\make.ps1 web-check      # Check and fix frontend code
 .\make.ps1 clean          # Clean temp files
 
 # AWS
@@ -93,14 +103,14 @@ Example:
 # ✅ Add to make.ps1
 function Update-RagKnowledge {
     Write-Header "Updating RAG Knowledge Base"
-    & $Global:Config.UvCmd run python scripts/generate_rag_knowledge.py
+    & $Global:Config.UvCmd run python backend/scripts/generate_rag_knowledge.py
 }
 
 # Then use:
 .\make.ps1 update-rag
 
 # ❌ Don't document manual steps
-# "Run: uv run python scripts/generate_rag_knowledge.py"
+# "Run: uv run python backend/scripts/generate_rag_knowledge.py"
 ```
 
 ### Why Use make.ps1?

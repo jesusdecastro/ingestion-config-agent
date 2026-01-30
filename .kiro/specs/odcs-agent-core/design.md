@@ -52,7 +52,8 @@ class ODCSAgent(StrandsAgent):
             SuggestionTool(),
             ExampleTool(),
             AnalysisTool(),
-            ReviewTool()
+            ReviewTool(),
+            ProposeChangesTool()
         ]
 ```
 
@@ -142,6 +143,34 @@ class ExampleTool(AgentTool):
     async def execute(self, query: str) -> List[Example]:
         rag_system = RAGSystem()
         return await rag_system.find_examples(query)
+
+class ProposeChangesTool(AgentTool):
+    """Proposes complete DataContract changes for user approval."""
+    
+    async def execute(self, new_content: str, reason: str) -> ProposalResult:
+        """
+        Propose changes to the DataContract for user review.
+        
+        This tool enables the agent to generate or modify complete DataContracts
+        and present them to the user for approval through the IDE interface.
+        
+        Args:
+            new_content: Complete YAML or JSON content of proposed contract
+            reason: Clear explanation of changes and their benefits
+            
+        Returns:
+            ProposalResult with status and instructions for user
+            
+        Workflow:
+            1. Validate proposed content format (YAML/JSON)
+            2. Set pending_approval in session_state
+            3. Return success with user instructions
+            4. UI displays approval banner with Accept/Reject buttons
+            5. User accepts → content applied to editor
+            6. User rejects → proposal dismissed, conversation continues
+        """
+        proposer = ChangeProposer(session_state)
+        return await proposer.propose_changes(new_content, reason)
 ```
 
 ## Data Models
@@ -265,6 +294,18 @@ For all error conditions, the agent SHALL:
 - Prioritize essential functionality when system resources are limited
 - Continue operating with reduced functionality when external dependencies fail
 - Log detailed error information while providing user-friendly messages
+
+### Property 8: Proposal Workflow Correctness
+**Validates: Requirements 8.1, 8.2, 8.3, 8.4, 8.5, 8.6, 8.7**
+
+For all DataContract proposal operations, the agent SHALL:
+- Use propose_contract_changes tool when generating or modifying complete DataContracts
+- Provide clear explanations of changes and their benefits
+- Instruct users to review and accept proposed changes
+- NOT propose additional changes while a proposal is pending approval
+- Acknowledge user acceptance and continue assisting
+- Acknowledge user rejection and ask how to improve the proposal
+- Validate proposed content format (YAML/JSON) before submission
 
 ## Implementation Strategy
 

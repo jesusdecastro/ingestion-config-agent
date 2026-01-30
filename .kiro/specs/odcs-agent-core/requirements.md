@@ -102,3 +102,17 @@ This document specifies the requirements for the ODCS Agent Core component, whic
 3. WHEN system resources are limited THEN the ODCS_Agent SHALL prioritize essential functionality and inform users of any limitations
 4. WHEN external dependencies fail THEN the ODCS_Agent SHALL continue operating with reduced functionality and explain the impact to users
 5. WHEN unexpected errors occur THEN the ODCS_Agent SHALL log detailed error information while providing user-friendly error messages
+
+### Requirement 8
+
+**User Story:** As a user interacting with the AI agent, I want the agent to propose complete DataContract changes that I can review and approve, so that I maintain control over what content is applied to my document.
+
+#### Acceptance Criteria
+
+1. WHEN the ODCS_Agent generates or modifies a complete DataContract THEN the agent SHALL use the propose_contract_changes tool to submit the content for user approval
+2. WHEN proposing changes THEN the ODCS_Agent SHALL provide a clear explanation of what changes were made and why they improve the DataContract
+3. WHEN changes are proposed THEN the ODCS_Agent SHALL instruct the user to review the proposed changes and click Accept to apply them
+4. WHEN a proposal is pending approval THEN the ODCS_Agent SHALL NOT propose additional changes until the current proposal is accepted or rejected
+5. WHEN a user accepts proposed changes THEN the ODCS_Agent SHALL acknowledge the acceptance and continue assisting with further refinements
+6. WHEN a user rejects proposed changes THEN the ODCS_Agent SHALL acknowledge the rejection and ask how to improve the proposal
+7. WHEN proposing changes THEN the ODCS_Agent SHALL validate the proposed content before submission to ensure it is valid YAML or JSON
