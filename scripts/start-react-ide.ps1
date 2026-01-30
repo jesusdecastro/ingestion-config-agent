@@ -4,7 +4,8 @@
     Start ODCS React IDE (all services)
 
 .DESCRIPTION
-    Starts Python agent bridge, Node.js API, and React frontend in separate terminals
+    Starts Python agent bridge, Node.js API, and React frontend in separate terminals.
+    Loads configuration from .env file.
 
 .EXAMPLE
     .\start-react-ide.ps1
@@ -14,6 +15,27 @@ $ErrorActionPreference = "Stop"
 
 # Refresh PATH from system environment
 $env:Path = [System.Environment]::GetEnvironmentVariable("Path","Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path","User")
+
+# Load .env file
+function Load-EnvFile {
+    param([string]$EnvPath = ".env")
+    
+    if (-not (Test-Path $EnvPath)) {
+        Write-ErrorMsg ".env file not found at $EnvPath"
+        Write-Info "Copy .env.example to .env and update with your settings"
+        exit 1
+    }
+    
+    Get-Content $EnvPath | ForEach-Object {
+        $line = $_.Trim()
+        if ($line -and -not $line.StartsWith("#")) {
+            $key, $value = $line -split "=", 2
+            if ($key -and $value) {
+                [System.Environment]::SetEnvironmentVariable($key.Trim(), $value.Trim())
+            }
+        }
+    }
+}
 
 function Write-Header {
     param([string]$Message)
@@ -105,27 +127,35 @@ function Stop-OldProcesses {
 # Clean up old processes first
 Stop-OldProcesses
 
+# Load environment configuration
+Load-EnvFile
+
 # Check AWS credentials BEFORE starting services
 Write-Header "Checking AWS Credentials"
 
+$awsProfile = $env:AWS_PROFILE
+if (-not $awsProfile) {
+    $awsProfile = "default"
+}
+
 try {
-    $identity = aws sts get-caller-identity --profile tribu-aws 2>&1 | Out-String
+    $identity = aws sts get-caller-identity --profile $awsProfile 2>&1 | Out-String
     if ($LASTEXITCODE -eq 0) {
-        Write-Success "AWS credentials valid"
+        Write-Success "AWS credentials valid (profile: $awsProfile)"
         $identityJson = $identity | ConvertFrom-Json
         Write-Info "Account: $($identityJson.Account)"
         Write-Info "User: $($identityJson.Arn)"
     } else {
         Write-ErrorMsg "AWS credentials invalid or expired"
-        Write-Info "Attempting AWS SSO login..."
+        Write-Info "Attempting AWS SSO login for profile: $awsProfile..."
         
-        aws sso login --profile GR_Data
+        aws sso login --profile $awsProfile
         
         if ($LASTEXITCODE -eq 0) {
             Write-Success "AWS SSO login successful"
             
             # Verify credentials again
-            $identity = aws sts get-caller-identity --profile tribu-aws 2>&1 | Out-String
+            $identity = aws sts get-caller-identity --profile $awsProfile 2>&1 | Out-String
             if ($LASTEXITCODE -ne 0) {
                 Write-ErrorMsg "AWS credentials still invalid after login"
                 Write-Info "The Python agent will not be able to connect to Bedrock"
@@ -213,9 +243,16 @@ Write-Success "Environment configured"
 # Start services
 Write-Header "Starting Services"
 
-Write-Info "Starting Python Agent Bridge on http://localhost:8000"
-Write-Info "Starting Node.js API on http://localhost:3000"
-Write-Info "Starting React Frontend on http://localhost:5173"
+$pythonBridgeHost = $env:PYTHON_BRIDGE_HOST
+$pythonBridgePort = $env:PYTHON_BRIDGE_PORT
+$apiHost = $env:API_HOST
+$apiPort = $env:API_PORT
+$webHost = $env:WEB_HOST
+$webPort = $env:WEB_PORT
+
+Write-Info "Starting Python Agent Bridge on http://$pythonBridgeHost:$pythonBridgePort"
+Write-Info "Starting Node.js API on http://$apiHost:$apiPort"
+Write-Info "Starting React Frontend on http://$webHost:$webPort"
 Write-Host ""
 Write-Info "Services will start in separate terminals"
 Write-Host ""
@@ -247,12 +284,12 @@ Write-Success "React frontend started"
 Write-Host ""
 Write-Success "All services started successfully!"
 Write-Host ""
-Write-Info "Access the application at: http://localhost:5173"
+Write-Info "Access the application at: http://$webHost:$webPort"
 Write-Host ""
 Write-Info "Services are running in separate terminal windows:"
-Write-Info "  - Python Bridge: http://localhost:8000"
-Write-Info "  - Node.js API: http://localhost:3000"
-Write-Info "  - React Frontend: http://localhost:5173"
+Write-Info "  - Python Bridge: http://$pythonBridgeHost:$pythonBridgePort"
+Write-Info "  - Node.js API: http://$apiHost:$apiPort"
+Write-Info "  - React Frontend: http://$webHost:$webPort"
 Write-Host ""
 Write-Info "To stop all services, close the individual terminal windows"
 Write-Host ""

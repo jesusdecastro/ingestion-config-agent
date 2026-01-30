@@ -18,6 +18,11 @@ htmlcov/
 .env
 .env.local
 .env.*.local
+.env.production
+.env.staging
+apps/api/.env
+apps/web/.env
+apps/web/.env.local
 
 # IDE
 .vscode/
