@@ -55,8 +55,9 @@ class RAGConfig:
     )
     embedding_model: str = os.getenv(
         "ODCS_EMBEDDING_MODEL",
-        "sentence-transformers/all-MiniLM-L6-v2",
+        "bedrock-titan",
     )
+    embedding_dimension: int = int(os.getenv("ODCS_EMBEDDING_DIMENSION", "1536"))
     chunk_size: int = int(os.getenv("ODCS_CHUNK_SIZE", "500"))
     chunk_overlap: int = int(os.getenv("ODCS_CHUNK_OVERLAP", "50"))
     search_k: int = int(os.getenv("ODCS_SEARCH_K", "5"))
