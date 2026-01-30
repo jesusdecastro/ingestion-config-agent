@@ -73,8 +73,11 @@ export function ProjectsPage() {
       setNewProjectDescription('');
       setNewProjectTags('');
     } catch (err) {
-      setError('Failed to create project. Please try again.');
-      console.error(err);
+      const errorMessage = err instanceof Error 
+        ? err.message 
+        : 'Failed to create project. Please try again.';
+      setError(`Failed to create project: ${errorMessage}`);
+      console.error('Project creation error:', err);
     }
   };
 
@@ -91,8 +94,11 @@ export function ProjectsPage() {
         setError(null);
         await deleteSession(sessionId);
       } catch (err) {
-        setError('Failed to delete project. Please try again.');
-        console.error(err);
+        const errorMessage = err instanceof Error 
+          ? err.message 
+          : 'Failed to delete project. Please try again.';
+        setError(`Failed to delete project: ${errorMessage}`);
+        console.error('Project deletion error:', err);
       }
     }
   };

@@ -124,7 +124,22 @@ export const useWorkspaceStore = create<WorkspaceState>()(
           });
 
           if (!response.ok) {
-            throw new Error('Failed to create project');
+            // Try to extract error message from response
+            let errorMessage = 'Failed to create project';
+            try {
+              const errorData = await response.json();
+              if (errorData.detail) {
+                errorMessage = errorData.detail;
+              } else if (errorData.message) {
+                errorMessage = errorData.message;
+              } else if (errorData.error) {
+                errorMessage = errorData.error;
+              }
+            } catch {
+              // If response is not JSON, use status text
+              errorMessage = `Failed to create project: ${response.statusText}`;
+            }
+            throw new Error(errorMessage);
           }
 
           const newSession = await response.json();
@@ -176,7 +191,22 @@ export const useWorkspaceStore = create<WorkspaceState>()(
           );
 
           if (!response.ok) {
-            throw new Error('Failed to delete project');
+            // Try to extract error message from response
+            let errorMessage = 'Failed to delete project';
+            try {
+              const errorData = await response.json();
+              if (errorData.detail) {
+                errorMessage = errorData.detail;
+              } else if (errorData.message) {
+                errorMessage = errorData.message;
+              } else if (errorData.error) {
+                errorMessage = errorData.error;
+              }
+            } catch {
+              // If response is not JSON, use status text
+              errorMessage = `Failed to delete project: ${response.statusText}`;
+            }
+            throw new Error(errorMessage);
           }
 
           set((state) => ({
