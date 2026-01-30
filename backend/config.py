@@ -144,6 +144,16 @@ class AppConfig:
         """Check if running locally."""
         return self.environment == "local"
 
+    @property
+    def knowledge_base_dir(self) -> str:
+        """Get knowledge base directory path."""
+        return os.getenv("ODCS_KNOWLEDGE_BASE_DIR", "data/knowledge_base")
+
+    @property
+    def templates_dir(self) -> str:
+        """Get templates directory path."""
+        return os.getenv("ODCS_TEMPLATES_DIR", "data/templates")
+
 
 # Global configuration instance
 config = AppConfig()

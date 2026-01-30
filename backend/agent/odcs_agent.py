@@ -76,18 +76,14 @@ class ODCSAgent:
         try:
             # Initialize Bedrock model with inference profile for Claude 4.5
             # Use inference profile instead of direct model ID for newer Claude models
-            inference_profile_id = "eu.anthropic.claude-sonnet-4-5-20250929-v1:0"
+            inference_profile_id = self.config.llm.model_id
 
-            # Prepare Bedrock model kwargs with AWS profile
+            # Prepare Bedrock model kwargs (no aws_profile - handled by boto3 session)
             bedrock_kwargs = {
                 "model_id": inference_profile_id,
                 "temperature": self.config.llm.temperature,
                 "max_tokens": self.config.llm.max_tokens,
             }
-
-            # Add AWS profile if configured
-            if self.config.aws.profile:
-                bedrock_kwargs["aws_profile"] = self.config.aws.profile
 
             model = BedrockModel(**bedrock_kwargs)
 
@@ -107,7 +103,7 @@ class ODCSAgent:
 
             logger.info(
                 "ODCS Agent initialized successfully with Bedrock model "
-                f"(profile: {self.config.aws.profile})"
+                f"(region: {self.config.aws.region})"
             )
 
         except Exception as e:
