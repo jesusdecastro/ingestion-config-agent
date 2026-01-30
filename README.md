@@ -1,242 +1,306 @@
-# ODCS Agent Guide
+# ODCS DataContract IDE
 
-An intelligent LLM-powered assistant for creating ODCS (Open Data Contract Standard) DataContracts. This system combines Strands Agents framework with a Streamlit web interface to guide users through the creation of valid DataContracts for data products deployed on Databricks and AWS.
+AI-powered IDE for creating and managing ODCS DataContracts with AWS Bedrock integration.
 
-## Features
+## 🏗️ Architecture
 
-- **Intelligent Guidance**: LLM-powered agent provides contextual assistance and suggestions
-- **Progressive Interface**: Adapts to different user experience levels (beginner, intermediate, advanced)
-- **Real-time Validation**: Pydantic-based validation with immediate feedback
-- **Template System**: Predefined templates and examples for common use cases
-- **RAG Integration**: Access to ODCS documentation, examples, and best practices
-- **Multi-format Export**: Generate DataContracts in JSON and YAML formats
-- **AWS Integration**: Designed for deployment on AWS with Terraform infrastructure
+Modern monorepo with React frontend and Python backend:
 
-## Quick Start
+- **Frontend**: React + TypeScript + Vite
+- **API Layer**: Node.js (Fastify) + WebSocket
+- **Backend**: Python FastAPI bridge → Strands Agent → AWS Bedrock
+- **Ports**: Web (5173), API (3000), Python Bridge (8000)
+
+All components use:
+- Python agent implementation (`backend/`)
+- AWS Bedrock Claude Sonnet 4.5
+- ODCS models and validation
+- RAG knowledge base
+
+## 🚀 Quick Start
 
 ### Prerequisites
 
-- Python 3.11 or higher
-- UV package manager (recommended) or pip
-- AWS CLI configured with SSO (for AI features)
+```powershell
+# Install required tools
+npm install -g pnpm  # For Node.js dependencies
+# Install UV: https://docs.astral.sh/uv/getting-started/installation/
+irm https://astral.sh/uv/install.ps1 | iex
+```
 
-### Installation
-
-1. **Clone the repository**
-   ```powershell
-   git clone <repository-url>
-   cd odcs-agent-guide
-   ```
-
-2. **Complete setup (recommended)**
-   ```powershell
-   # Installs UV, creates venv, installs dependencies, validates AWS
-   .\make.ps1 setup
-   ```
-
-3. **Configure AWS credentials**
-   ```powershell
-   # Login to AWS SSO
-   .\make.ps1 aws-login
-   
-   # Validate environment
-   .\make.ps1 validate
-   ```
-
-4. **Run the application**
-   ```powershell
-   # Start the IDE
-   .\make.ps1 run-ide
-   
-   # Or use the quick start script
-   .\start_ide.ps1
-   ```
-
-The application will open automatically in your browser at `http://localhost:8501`
-
-### Quick Commands
+### Setup
 
 ```powershell
-.\make.ps1 help              # Show all available commands
-.\make.ps1 quickstart        # Complete setup and start
-.\make.ps1 test              # Run tests
-.\make.ps1 format            # Format code
-.\make.ps1 lint              # Check code quality
+# 1. Install Python dependencies
+.\make.ps1 install
+
+# 2. Install Node.js dependencies
+.\make.ps1 web-install
+
+# 3. Configure AWS
+.\make.ps1 aws-login
+
+# 4. Validate setup
+.\make.ps1 validate
 ```
 
-### Without AI Features
+## 🎯 Running the Application
 
-The IDE works without AWS credentials for:
-- Template selection and browsing
-- Contract editing and validation
-- Session management
-- Manual ODCS validation
-
-AI-powered features (contextual help, suggestions) require valid AWS credentials.
-
-## Project Structure
-
-```
-odcs-agent-guide/
-├── src/odcs_agent/           # Main package
-│   ├── models/               # Pydantic models and validators
-│   ├── agent/                # Strands Agent implementation
-│   ├── interface/            # Streamlit web interface
-│   ├── rag/                  # RAG system for knowledge base
-│   ├── templates/            # Template management system
-│   ├── storage/              # Storage abstraction (local/S3)
-│   └── config.py             # Configuration management
-├── tests/                    # Test suite
-│   ├── unit/                 # Unit tests
-│   ├── property/             # Property-based tests
-│   └── integration/          # Integration tests
-├── data/                     # Local data storage
-│   ├── templates/            # ODCS templates
-│   ├── knowledge_base/       # RAG knowledge base
-│   └── storage/              # Local file storage
-├── infrastructure/           # Terraform modules (future)
-└── docs/                     # Documentation
-```
-
-## Development
-
-### Build System
-
-The project uses `make.ps1` as the primary build script:
+### Full Stack (Recommended)
 
 ```powershell
-# Setup and installation
-.\make.ps1 setup              # Complete environment setup
-.\make.ps1 install            # Install dependencies
-.\make.ps1 sync               # Sync with uv.lock
+# Start all services (Python bridge + API + Web)
+.\make.ps1 web-full
+```
 
-# Running the application
-.\make.ps1 run-ide            # Start IDE interface
-.\make.ps1 run-debug          # Start with debug logging
+This starts:
+- Python Bridge: http://localhost:8000
+- API Server: http://localhost:3000
+- Web App: http://localhost:5173
 
-# Testing
-.\make.ps1 test               # Run all tests
-.\make.ps1 test-unit          # Run unit tests only
-.\make.ps1 test-coverage      # Run with coverage report
+### Individual Services
 
-# Code quality
-.\make.ps1 format             # Format code (black, isort)
-.\make.ps1 lint               # Check code quality
-.\make.ps1 clean              # Clean temporary files
+```powershell
+# Start only web frontend
+.\make.ps1 web-dev
 
-# AWS validation
-.\make.ps1 aws-check          # Check AWS CLI setup
-.\make.ps1 aws-login          # Login to AWS SSO
+# Start only API server
+.\make.ps1 api-dev
+
+# Start only Python bridge
+.\make.ps1 python-bridge
+```
+
+## 📁 Project Structure
+
+```
+odcs-ide/
+├── apps/
+│   ├── api/              # Node.js API server (Fastify)
+│   │   ├── src/
+│   │   │   ├── app.ts    # Fastify app setup
+│   │   │   ├── server.ts # Server entry point
+│   │   │   └── routes/   # API routes
+│   │   └── python_bridge.py  # FastAPI bridge to Python agent
+│   └── web/              # React frontend (Vite)
+│       └── src/
+│           ├── components/  # React components
+│           ├── hooks/       # Custom hooks (WebSocket, etc)
+│           ├── stores/      # Zustand state management
+│           └── pages/       # Page components
+├── backend/              # Python backend
+│   ├── agent/            # Strands Agent implementation
+│   ├── models/           # ODCS Pydantic models
+│   ├── rag/              # RAG knowledge base
+│   ├── storage/          # Storage abstraction
+│   ├── templates/        # Template management
+│   └── tests/            # All tests (unit, integration, property)
+├── packages/shared/      # Shared TypeScript types
+├── data/                 # Data files (templates, knowledge base)
+├── docs/                 # Documentation
+└── make.ps1              # Build commands
+```
+
+## 🔧 Development Commands
+
+### React Web App
+
+```powershell
+.\make.ps1 web-install    # Install Node.js dependencies
+.\make.ps1 web-dev        # Start React dev server
+.\make.ps1 web-build      # Build for production
+.\make.ps1 web-clean      # Clean build artifacts
+.\make.ps1 web-full       # Start full stack
+.\make.ps1 web-lint       # Check code quality with Biome
+.\make.ps1 web-format     # Format code with Biome
+.\make.ps1 web-check      # Check and fix code with Biome
+```
+
+### Python Backend
+
+```powershell
+.\make.ps1 install        # Install Python dependencies
+.\make.ps1 test           # Run tests
+.\make.ps1 test-unit      # Run unit tests only
+.\make.ps1 test-coverage  # Run tests with coverage
+.\make.ps1 lint           # Check code quality
+.\make.ps1 format         # Format code
+.\make.ps1 clean          # Clean temporary files
+```
+
+### AWS
+
+```powershell
+.\make.ps1 aws-login      # Login to AWS SSO
+.\make.ps1 aws-whoami     # Show AWS identity
+.\make.ps1 aws-check      # Check AWS configuration
+.\make.ps1 aws-test-bedrock   # Test Bedrock access
 .\make.ps1 aws-test-claude    # Test Claude access
-.\make.ps1 validate           # Complete validation
 ```
 
-### Code Quality Tools
+## 🔌 Integration Architecture
 
-The project uses several tools to maintain code quality:
+### Application Flow
 
-- **Black**: Code formatting (88 char line length)
-- **isort**: Import sorting
-- **flake8**: Linting
-- **mypy**: Type checking
-- **pre-commit**: Git hooks for quality checks
-- **pytest**: Testing framework
-- **hypothesis**: Property-based testing
+```
+User Browser (React)
+    ↓ WebSocket
+Node.js API (Fastify)
+    ↓ HTTP
+Python Bridge (FastAPI)
+    ↓
+Strands Agent
+    ↓
+AWS Bedrock (Claude Sonnet 4.5)
+```
 
-### Pre-commit Hooks
+## 🌐 API Endpoints
 
-Install pre-commit hooks to automatically check code quality:
+### Python Bridge (Port 8000)
+
+- `GET /health` - Health check
+- `GET /aws/status` - Check AWS credentials status
+- `POST /aws/reconnect` - Reconnect to AWS SSO
+- `POST /agent/chat` - Send message to agent
+- `POST /agent/validate` - Validate contract
+- `POST /projects/create` - Create new project
+- `GET /projects/list` - List all projects
+- `POST /projects/{id}/contracts/save` - Save contract
+- `GET /projects/{id}/contracts/{name}/load` - Load contract
+
+### Node.js API (Port 3000)
+
+- `GET /health` - Health check
+- `GET /api/agent/ws` - WebSocket connection
+- `GET /api/templates` - List templates
+- `POST /api/templates` - Create template
+
+## 🧪 Testing
 
 ```powershell
-pre-commit install
+# Python tests
+.\make.ps1 test           # All tests
+.\make.ps1 test-unit      # Unit tests only
+.\make.ps1 test-integration  # Integration tests only
+.\make.ps1 test-coverage  # With coverage report
+
+# Node.js tests
+pnpm test
 ```
 
-Hooks will run automatically on `git commit`. Run manually:
+## 📦 Building for Production
 
 ```powershell
-pre-commit run --all-files
+# Build React app
+.\make.ps1 web-build
+
+# Output:
+# - apps/web/dist/     (Static files)
+# - apps/api/dist/     (Compiled JS)
 ```
 
-### Testing Strategy
+## 🔍 Troubleshooting
 
-The project uses a dual testing approach:
+### Port Conflicts
 
-1. **Unit Tests** (`tests/unit/`): Specific examples and edge cases
-2. **Property-Based Tests** (`tests/property/`): Universal properties using Hypothesis
-3. **Integration Tests** (`tests/integration/`): End-to-end workflows
+If ports are in use:
+- Web: Change `WebPort` in make.ps1
+- API: Change `ApiPort` in make.ps1
+- Python: Change `PythonBridgePort` in make.ps1
 
-Target: ≥90% code coverage
+### AWS Issues
 
-### Conventional Commits
+```powershell
+# Check AWS configuration
+.\make.ps1 aws-check
 
-This project follows [Conventional Commits](https://www.conventionalcommits.org/):
+# Re-login
+.\make.ps1 aws-login
 
+# Test Bedrock access
+.\make.ps1 aws-test-claude
 ```
-<type>(<scope>): <subject>
 
-<body>
+### Dependencies
 
-<footer>
+```powershell
+# Clean and reinstall Python
+.\make.ps1 clean
+.\make.ps1 install
+
+# Clean and reinstall Node.js
+.\make.ps1 web-clean
+.\make.ps1 web-install
 ```
 
-**Types**: feat, fix, docs, style, refactor, perf, test, build, ci, chore
+## 📚 Documentation
 
-**Scopes**: agent, models, interface, rag, storage, templates, config, tests, docs
+- [Architecture](./docs/design/architecture.md)
+- [RAG System](./docs/design/rag-documentation-system.md)
+- [Biome Integration](./docs/development/biome-integration.md)
+- [AWS Reconnection](./docs/development/aws-reconnection-feature.md)
+- [Project Management](./docs/development/project-management-system.md)
+- [Setup Guide](./docs/guides/setup-nodejs-windows.md)
 
-**Examples**:
+## 🛠️ Tech Stack
+
+### Frontend (React)
+- React 18 + TypeScript
+- Vite (build tool)
+- TailwindCSS (styling)
+- Monaco Editor (code editor)
+- Zustand (state management)
+- React Query (data fetching)
+- **Biome** (linting + formatting, 25x faster than ESLint)
+
+### Backend (Node.js)
+- Fastify (web framework)
+- WebSocket support
+- TypeScript
+- Zod (validation)
+
+### Backend (Python)
+- FastAPI (API framework)
+- Strands Agents (AI orchestration)
+- AWS Bedrock (Claude Sonnet 4.5)
+- Pydantic (data validation)
+- FAISS (vector search)
+- Hypothesis (property-based testing)
+
+## 🔐 Environment Variables
+
+Create `.env` file in project root:
+
 ```bash
-feat(agent): add support for custom templates
-fix(validation): correct enum validation for ingestion types
-docs(readme): update installation instructions
+# AWS Configuration
+AWS_PROFILE=tribu-aws
+AWS_REGION=eu-west-1
+
+# LLM Configuration
+ODCS_LLM_MODEL_ID=eu.anthropic.claude-sonnet-4-5-20250929-v1:0
+ODCS_LLM_TEMPERATURE=0.1
+ODCS_LLM_MAX_TOKENS=4096
+
+# API Configuration
+PORT=3000
+PYTHON_BRIDGE_URL=http://localhost:8000
+
+# CORS
+CORS_ORIGIN=http://localhost:5173
 ```
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for detailed guidelines.
+## 📝 License
 
-## Architecture
+Proprietary - Santander
 
-### Core Components
+## 🤝 Contributing
 
-1. **ODCS Agent**: LLM-powered assistant using Strands Agents framework
-2. **Streamlit Interface**: Progressive web interface for different user levels
-3. **Pydantic Validators**: Deterministic validation of ODCS structure and fields
-4. **RAG System**: Knowledge base with ODCS documentation and examples
-5. **Template System**: Predefined and custom templates for common use cases
-6. **Storage Abstraction**: Unified interface for local and cloud storage
+1. Follow Python PEP 8 and TypeScript standards
+2. Run tests before committing: `.\make.ps1 test`
+3. Format code: `.\make.ps1 format` and `.\make.ps1 web-check`
+4. Update documentation
+5. Use `.\make.ps1` commands for all operations
 
-### Data Flow
+## 📞 Support
 
-1. User interacts with Streamlit interface
-2. Agent processes requests using LLM and tools
-3. RAG system provides contextual knowledge
-4. Pydantic validators ensure data quality
-5. Templates provide starting points and examples
-6. Storage system persists configurations and documents
-
-## Deployment
-
-### Local Development
-- File-based storage
-- Local vector store (FAISS)
-- Development server
-
-### AWS Production
-- S3 for storage
-- Bedrock for LLM
-- ECS Fargate for compute
-- Terraform for infrastructure
-
-## Contributing
-
-1. Fork the repository
-2. Create a feature branch
-3. Make changes with tests
-4. Run quality checks: `make lint type-check test`
-5. Submit a pull request
-
-## License
-
-[License information to be added]
-
-## Support
-
-For questions and support, please contact the ODCS team at odcs-team@example.com
+For issues or questions, contact the development team.
