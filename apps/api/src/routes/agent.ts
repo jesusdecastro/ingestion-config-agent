@@ -34,7 +34,7 @@ export async function agentRoutes(app: FastifyInstance) {
         socket.send(
           JSON.stringify({
             type: 'stream',
-            content: '🤔 Thinking...\n',
+            content: 'Processing request...\n',
           })
         );
 
