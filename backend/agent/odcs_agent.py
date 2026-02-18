@@ -603,21 +603,33 @@ RESPONSE FORMAT:
                 )
             else:
                 # Process with Strands Agent for general conversation
-                # Strands Agent uses invoke_async, not process
                 import asyncio
+                import concurrent.futures
 
-                try:
-                    loop = asyncio.get_event_loop()
-                except RuntimeError:
-                    loop = asyncio.new_event_loop()
-                    asyncio.set_event_loop(loop)
-
-                response = loop.run_until_complete(
-                    self.agent.invoke_async(user_input, context=agent_context)
-                )
+                # FastAPI already has an event loop running, so we need to run
+                # the async agent call in a separate thread to avoid conflicts
+                with concurrent.futures.ThreadPoolExecutor() as executor:
+                    future = executor.submit(
+                        asyncio.run,
+                        self.agent.invoke_async(user_input, context=agent_context)
+                    )
+                    response = future.result()
 
             # Parse agent response with enhanced UX
             agent_response = self._parse_agent_response(response)
+
+            # Query RAG for source documents if available
+            if self.rag_system and user_intent not in ["validation_request"]:
+                try:
+                    rag_response = self.rag_system.query_knowledge_base(
+                        user_input,
+                        context=agent_context,
+                        max_results=3,
+                        min_confidence=0.3
+                    )
+                    agent_response.source_documents = rag_response.source_documents
+                except Exception as e:
+                    logger.warning(f"Failed to get RAG source documents: {e}")
 
             # Add to conversation history with response metadata
             self.conversation_history.append(

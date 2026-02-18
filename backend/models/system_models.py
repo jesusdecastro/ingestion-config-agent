@@ -90,3 +90,6 @@ class AgentResponse(BaseModel):
     modification_reason: str | None = Field(
         None, description="Reason for content modification"
     )
+    source_documents: list[dict] | None = Field(
+        None, description="RAG source documents used for response"
+    )
