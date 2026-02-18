@@ -234,27 +234,9 @@ async def chat_endpoint(request: ChatRequest):
                 
                 logger.info(f"✅ Proposal created successfully: {len(proposal.newContent)} chars")
                 
-                # Get source documents if available
-                source_docs = None
-                if hasattr(proposal_result, 'source_documents') and proposal_result.source_documents:
-                    source_docs = [
-                        {
-                            "id": doc.get("id", ""),
-                            "title": doc.get("title", ""),
-                            "type": doc.get("type", ""),
-                            "category": doc.get("category", ""),
-                            "source": doc.get("source", ""),
-                            "content": doc.get("content", "")[:500],
-                            "tags": doc.get("tags", []),
-                            "quality_score": doc.get("quality_score", 0.0)
-                        }
-                        for doc in proposal_result.source_documents
-                    ]
-                
                 return ChatResponse(
                     response=response_msg,
-                    proposal=proposal,
-                    source_documents=source_docs
+                    proposal=proposal
                 )
                 
             except ClientError as e:
