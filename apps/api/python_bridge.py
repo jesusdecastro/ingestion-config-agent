@@ -3,27 +3,30 @@
 import json
 import logging
 import sys
-import yaml
-import subprocess
-import os
-from pathlib import Path
 from datetime import datetime
-from typing import Optional
+from pathlib import Path
+
+import boto3
+import uvicorn
+import yaml
+from botocore.exceptions import ClientError, NoCredentialsError
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel, ValidationError
 
 # Add project root to path
 sys.path.insert(0, str(Path(__file__).parent.parent.parent))
 
-from fastapi import FastAPI, HTTPException
-from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel, ValidationError
-import uvicorn
-import boto3
-from botocore.exceptions import ClientError, NoCredentialsError
-
+from backend.agent.factory import create_odcs_agent
 from backend.config import AppConfig
 from backend.models.odcs_models import DataContract
-from backend.agent.factory import create_odcs_agent
-from backend.models.agent_models import ODCSProposal
+from backend.rag.knowledge_base import KnowledgeBase
+from backend.rag.models import (
+    ContentFormat,
+    DocumentMetadata,
+    DocumentType,
+    KnowledgeDocument,
+)
 
 # Configure logging
 logging.basicConfig(level=logging.INFO)
@@ -42,18 +45,36 @@ app.add_middleware(
 # Load configuration
 config = AppConfig()
 agent = None
+knowledge_base = None
 
 @app.on_event("startup")
 async def startup_event():
-    """Initialize agent on startup."""
-    global agent
+    """Initialize agent and knowledge base on startup."""
+    global agent, knowledge_base
     try:
         logger.info("Initializing ODCS Agent with Bedrock...")
         agent = create_odcs_agent(config=config)
         logger.info("ODCS Agent initialized successfully")
     except Exception as e:
-        logger.error(f"Failed to initialize agent: {e}")
-        logger.warning("Agent will not be available for chat requests")
+        logger.error("Failed to initialize agent with Bedrock: %s", e)
+        logger.warning("Falling back to mock agent for development")
+        try:
+            from backend.agent.mock_agent import MockODCSAgent
+            agent = MockODCSAgent(config=config)
+            logger.info("Mock agent initialized for development")
+        except Exception as mock_error:
+            logger.error("Failed to initialize mock agent: %s", mock_error)
+            agent = None
+
+    try:
+        # Initialize knowledge base
+        kb_path = Path(config.knowledge_base_dir)
+        knowledge_base = KnowledgeBase(storage_path=kb_path)
+        logger.info("Knowledge Base initialized at: %s", kb_path)
+    except Exception as e:
+        logger.error("Failed to initialize knowledge base: %s", e)
+        logger.warning("Knowledge base will not be available")
+        knowledge_base = None
 
 
 class ChatRequest(BaseModel):
@@ -77,6 +98,7 @@ class ChatResponse(BaseModel):
 
     response: str
     proposal: ProposalData | None = None
+    source_documents: list[dict] | None = None
 
 
 class ValidateRequest(BaseModel):
@@ -98,202 +120,83 @@ class AWSStatusResponse(BaseModel):
     """AWS credentials status response."""
 
     valid: bool
-    account: str | None = None
-    identity: str | None = None
+    account_id: str | None = None
+    user_arn: str | None = None
+    region: str | None = None
     error: str | None = None
 
 
-class ReconnectResponse(BaseModel):
-    """AWS reconnection response."""
+class KnowledgeDocumentRequest(BaseModel):
+    """Knowledge document creation request."""
 
-    success: bool
-    message: str
-    account: str | None = None
-    identity: str | None = None
+    title: str
+    content: str
+    document_type: str = "documentation"
+    category: str = "general"
+    tags: list[str] = []
+    format: str = "markdown"
+
+
+class KnowledgeDocumentResponse(BaseModel):
+    """Knowledge document response."""
+
+    id: str
+    title: str
+    document_type: str
+    category: str
+    tags: list[str]
+    created_at: str
+    ingested: bool
+    file_path: str | None = None
+
+
+class IngestionStatusResponse(BaseModel):
+    """Ingestion status response."""
+
+    total_documents: int
+    ingested_count: int
+    not_ingested_count: int
+    documents: list[dict]
 
 
 @app.get("/health")
-async def health():
-    """Health check."""
-    return {"status": "ok"}
-
-
-def check_aws_credentials() -> tuple[bool, str | None, str | None, str | None]:
-    """Check if AWS credentials are valid.
-    
-    :returns: Tuple of (valid, account, identity, error)
-    """
-    try:
-        sts = boto3.client('sts')
-        response = sts.get_caller_identity()
-        return (
-            True,
-            response.get('Account'),
-            response.get('Arn'),
-            None
-        )
-    except (ClientError, NoCredentialsError) as e:
-        error_msg = str(e)
-        if 'ExpiredToken' in error_msg or 'expired' in error_msg.lower():
-            return (False, None, None, "AWS credentials have expired")
-        elif 'InvalidClientTokenId' in error_msg:
-            return (False, None, None, "AWS credentials are invalid")
-        else:
-            return (False, None, None, f"AWS error: {error_msg}")
-    except Exception as e:
-        return (False, None, None, f"Unexpected error: {str(e)}")
-
-
-def reconnect_aws(profile: str = "tribu-aws") -> tuple[bool, str, str | None, str | None]:
-    """Reconnect to AWS using SSO login.
-    
-    Opens browser for AWS SSO authentication.
-    
-    :param profile: AWS profile name
-    :returns: Tuple of (success, message, account, identity)
-    """
-    try:
-        # Run AWS SSO login - must allow browser interaction
-        logger.info(f"Running AWS SSO login for profile: {profile}")
-        
-        # Clear any cached credentials first
-        try:
-            # Force logout to clear cached tokens
-            if os.name == 'nt':  # Windows
-                subprocess.run(
-                    f"aws sso logout --profile {profile}",
-                    shell=True,
-                    timeout=10,
-                    capture_output=True,
-                    creationflags=subprocess.CREATE_NEW_CONSOLE if hasattr(subprocess, 'CREATE_NEW_CONSOLE') else 0
-                )
-            else:
-                subprocess.run(
-                    ["aws", "sso", "logout", "--profile", profile],
-                    timeout=10,
-                    capture_output=True
-                )
-            logger.info("Cleared cached AWS credentials")
-        except Exception as e:
-            logger.warning(f"Failed to logout (may not be logged in): {e}")
-        
-        # Now run login - this will open browser
-        if os.name == 'nt':  # Windows
-            # Use shell=True and don't capture output to allow browser interaction
-            # CREATE_NEW_CONSOLE allows the browser to open properly
-            result = subprocess.run(
-                f"aws sso login --profile {profile}",
-                shell=True,
-                timeout=180,  # 3 minutes for user to complete authentication
-                creationflags=subprocess.CREATE_NEW_CONSOLE if hasattr(subprocess, 'CREATE_NEW_CONSOLE') else 0
-            )
-        else:  # Unix/Linux/Mac
-            result = subprocess.run(
-                ["aws", "sso", "login", "--profile", profile],
-                timeout=180
-            )
-        
-        if result.returncode != 0:
-            logger.error(f"AWS SSO login failed with code: {result.returncode}")
-            return (False, "SSO login failed. Please check your AWS configuration.", None, None)
-        
-        # Give AWS time to update credentials file
-        import time
-        logger.info("Login completed, waiting for credentials to update...")
-        time.sleep(3)
-        
-        # Verify credentials after login
-        valid, account, identity, error = check_aws_credentials()
-        
-        if valid:
-            logger.info(f"AWS reconnection successful: {account}")
-            # Clear boto3 credential cache to force reload
-            import boto3
-            boto3.DEFAULT_SESSION = None
-            return (True, "AWS credentials refreshed successfully", account, identity)
-        else:
-            logger.error(f"Credentials still invalid after login: {error}")
-            return (False, f"Login completed but credentials still invalid: {error}", None, None)
-            
-    except subprocess.TimeoutExpired:
-        logger.warning("SSO login timed out - user may not have completed authentication")
-        return (False, "SSO login timed out. Please complete authentication in browser within 3 minutes.", None, None)
-    except FileNotFoundError:
-        return (False, "AWS CLI not found. Please install AWS CLI.", None, None)
-    except Exception as e:
-        logger.error(f"Reconnection error: {e}", exc_info=True)
-        return (False, f"Reconnection error: {str(e)}", None, None)
-
-
-@app.get("/aws/status", response_model=AWSStatusResponse)
-async def aws_status():
-    """Check AWS credentials status."""
-    valid, account, identity, error = check_aws_credentials()
-    return AWSStatusResponse(
-        valid=valid,
-        account=account,
-        identity=identity,
-        error=error
-    )
-
-
-@app.post("/aws/reconnect", response_model=ReconnectResponse)
-async def aws_reconnect():
-    """Reconnect to AWS using SSO login."""
-    global agent
-    
-    success, message, account, identity = reconnect_aws()
-    
-    if success:
-        # Reinitialize agent with new credentials
-        try:
-            logger.info("Reinitializing agent with new credentials...")
-            config = AppConfig()
-            agent = create_odcs_agent(config=config)
-            logger.info("Agent reinitialized successfully")
-        except Exception as e:
-            logger.error(f"Failed to reinitialize agent: {e}")
-            return ReconnectResponse(
-                success=False,
-                message=f"Credentials refreshed but agent failed to reinitialize: {str(e)}",
-                account=account,
-                identity=identity
-            )
-    
-    return ReconnectResponse(
-        success=success,
-        message=message,
-        account=account,
-        identity=identity
-    )
+async def health_check():
+    """Health check endpoint."""
+    return {
+        "status": "healthy",
+        "agent_initialized": agent is not None,
+        "knowledge_base_initialized": knowledge_base is not None,
+        "timestamp": datetime.now().isoformat(),
+    }
 
 
 @app.post("/agent/chat", response_model=ChatResponse)
-async def chat(request: ChatRequest):
-    """Process chat message with structured output (no tools, no loops)."""
-    global agent
-    
-    if agent is None:
-        raise HTTPException(
-            status_code=503,
-            detail="Agent not initialized. Check AWS credentials and Bedrock access."
+async def chat_endpoint(request: ChatRequest):
+    """Chat with ODCS agent."""
+    if not agent:
+        # Return a helpful message when agent is not available
+        return ChatResponse(
+            response=(
+                "⚠️ The ODCS Agent is not currently available. "
+                "This is typically due to AWS Bedrock credentials not being configured. "
+                "\n\nYou can still:\n"
+                "• Browse and use templates from the Templates section\n"
+                "• Upload and manage documents in the Knowledge Base\n"
+                "• Edit DataContracts manually in the Editor\n\n"
+                "To enable the agent, please configure AWS credentials and restart the server."
+            ),
+            proposal=None,
+            source_documents=None
         )
-    
+
     try:
-        # Prepare context for agent
-        context = {}
-        if request.context:
-            try:
-                # Try to parse context as YAML/JSON
-                context["datacontract"] = yaml.safe_load(request.context)
-                context["format"] = "yaml"
-            except:
-                context["editor_content"] = request.context
-        
-        if request.sessionId:
-            context["session_id"] = request.sessionId
-        
-        # Detect if user wants to generate/modify contract
+        # Build context
+        context = {
+            "datacontract": request.context if request.context else None,
+            "session_id": request.sessionId,
+        }
+
+        # Detect if this is a generation request
         is_generation_request = any(
             keyword in request.message.lower()
             for keyword in [
@@ -348,531 +251,704 @@ async def chat(request: ChatRequest):
                         status_code=401,
                         detail="AWS_CREDENTIALS_EXPIRED"
                     )
-                elif 'UnrecognizedClientException' in error_code:
-                    raise HTTPException(
-                        status_code=401,
-                        detail="AWS_CREDENTIALS_INVALID"
-                    )
-                else:
-                    logger.error(f"AWS error generating contract: {e}", exc_info=True)
-                    raise HTTPException(
-                        status_code=500,
-                        detail=f"AWS error: {error_msg}"
-                    )
-            except Exception as e:
-                logger.error(f"Error generating contract: {e}", exc_info=True)
-                return ChatResponse(
-                    response=f"Error generating contract: {str(e)}",
-                    proposal=None
+                raise HTTPException(
+                    status_code=500,
+                    detail=f"AWS_ERROR: {error_msg}"
                 )
-        
         else:
-            # Regular conversation (questions, help, etc.) - use normal agent
-            logger.info("Processing regular conversation")
+            # Regular conversation (non-generation)
+            response = agent.process_user_input(request.message, context)
             
-            try:
-                result = agent.process_user_input(request.message, context)
-                
-                return ChatResponse(
-                    response=result.message,
-                    proposal=None
-                )
-            except ClientError as e:
-                error_code = e.response.get('Error', {}).get('Code', '')
-                error_msg = str(e)
-                
-                if 'ExpiredToken' in error_code or 'expired' in error_msg.lower():
-                    raise HTTPException(
-                        status_code=401,
-                        detail="AWS_CREDENTIALS_EXPIRED"
-                    )
-                elif 'UnrecognizedClientException' in error_code:
-                    raise HTTPException(
-                        status_code=401,
-                        detail="AWS_CREDENTIALS_INVALID"
-                    )
-                else:
-                    raise HTTPException(
-                        status_code=500,
-                        detail=f"AWS error: {error_msg}"
-                    )
-    
+            # source_documents are already dictionaries from RAG system
+            source_docs = None
+            if hasattr(response, 'source_documents') and response.source_documents:
+                source_docs = [
+                    {
+                        "id": doc.get("id", ""),
+                        "title": doc.get("title", ""),
+                        "type": doc.get("type", ""),
+                        "category": doc.get("category", ""),
+                        "source": doc.get("source", ""),
+                        "content": doc.get("content", "")[:500],  # Truncate for response
+                        "tags": doc.get("tags", []),
+                        "quality_score": doc.get("quality_score", 0.0)
+                    }
+                    for doc in response.source_documents
+                ]
+            
+            return ChatResponse(
+                response=response.message,
+                source_documents=source_docs
+            )
+
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Chat processing error: {e}", exc_info=True)
-        raise HTTPException(status_code=500, detail=str(e)) from e
+        logger.error(f"Chat error: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail=str(e))
 
 
 @app.post("/agent/validate", response_model=ValidateResponse)
-async def validate(request: ValidateRequest):
-    """Validate contract content using ODCS Pydantic models."""
+async def validate_endpoint(request: ValidateRequest):
+    """Validate ODCS contract."""
     try:
-        errors = []
-        warnings = []
-
         # Parse content based on format
         if request.format == "json":
-            try:
-                data = json.loads(request.content)
-            except json.JSONDecodeError as e:
-                errors.append(f"Invalid JSON: {e}")
-                return ValidateResponse(valid=False, errors=errors)
-        elif request.format == "yaml":
-            try:
-                data = yaml.safe_load(request.content)
-            except yaml.YAMLError as e:
-                errors.append(f"Invalid YAML: {e}")
-                return ValidateResponse(valid=False, errors=errors)
-        else:
-            errors.append(f"Unsupported format: {request.format}")
-            return ValidateResponse(valid=False, errors=errors)
+            contract_data = json.loads(request.content)
+        else:  # yaml
+            contract_data = yaml.safe_load(request.content)
 
-        # Validate against ODCS DataContract model
-        try:
-            DataContract(**data)
-        except ValidationError as e:
-            for error in e.errors():
-                field = ".".join(str(x) for x in error["loc"])
-                errors.append(f"{field}: {error['msg']}")
+        # Validate using Pydantic model
+        DataContract(**contract_data)
 
+        return ValidateResponse(valid=True, errors=[], warnings=[])
+
+    except (json.JSONDecodeError, yaml.YAMLError) as e:
         return ValidateResponse(
-            valid=len(errors) == 0,
-            errors=errors if errors else None,
-            warnings=warnings if warnings else None,
+            valid=False, errors=[f"Invalid {request.format.upper()}: {str(e)}"]
         )
-
+    except ValidationError as e:
+        errors = [f"{err['loc'][0]}: {err['msg']}" for err in e.errors()]
+        return ValidateResponse(valid=False, errors=errors)
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e)) from e
+        logger.error(f"Validation error: {e}")
+        return ValidateResponse(valid=False, errors=[str(e)])
 
 
-if __name__ == "__main__":
-    uvicorn.run(app, host="0.0.0.0", port=8000, log_level="info")
+@app.get("/api/aws/status", response_model=AWSStatusResponse)
+async def aws_status():
+    """Check AWS credentials status."""
+    try:
+        sts = boto3.client("sts", region_name=config.aws.region)
+        identity = sts.get_caller_identity()
+
+        return AWSStatusResponse(
+            valid=True,
+            account_id=identity.get("Account"),
+            user_arn=identity.get("Arn"),
+            region=config.aws.region,
+        )
+    except NoCredentialsError:
+        return AWSStatusResponse(
+            valid=False, error="No AWS credentials found. Run: aws sso login"
+        )
+    except ClientError as e:
+        error_code = e.response.get("Error", {}).get("Code", "")
+        if "ExpiredToken" in error_code:
+            return AWSStatusResponse(
+                valid=False, error="AWS credentials expired. Run: aws sso login"
+            )
+        return AWSStatusResponse(valid=False, error=str(e))
+    except Exception as e:
+        return AWSStatusResponse(valid=False, error=str(e))
 
 
-# ============================================================================
-# Project Management Models
-# ============================================================================
+@app.post("/api/aws/reconnect")
+async def aws_reconnect():
+    """Reconnect to AWS by triggering SSO login."""
+    try:
+        import subprocess
+        
+        logger.info("Initiating AWS SSO login...")
+        
+        # Run AWS SSO login
+        result = subprocess.run(
+            ["aws", "sso", "login"],
+            capture_output=True,
+            text=True,
+            timeout=30
+        )
+        
+        if result.returncode == 0:
+            logger.info("AWS SSO login successful")
+            return {
+                "success": True,
+                "message": "AWS credentials refreshed successfully. Please wait while we verify..."
+            }
+        else:
+            error_msg = result.stderr or result.stdout or "Unknown error"
+            logger.error(f"AWS SSO login failed: {error_msg}")
+            return {
+                "success": False,
+                "message": f"AWS login failed: {error_msg}"
+            }
+    except FileNotFoundError:
+        logger.error("AWS CLI not found")
+        return {
+            "success": False,
+            "message": "AWS CLI is not installed. Please install it first: https://aws.amazon.com/cli/"
+        }
+    except subprocess.TimeoutExpired:
+        logger.error("AWS SSO login timed out")
+        return {
+            "success": False,
+            "message": "AWS login timed out. Please try again."
+        }
+    except Exception as e:
+        logger.error(f"AWS reconnect error: {e}")
+        return {
+            "success": False,
+            "message": f"Failed to reconnect: {str(e)}"
+        }
 
-class ProjectCreate(BaseModel):
-    """Create project request."""
-    name: str
-    description: str
-    path: str
-    tags: list[str]
+
+# Knowledge Base Endpoints
+
+@app.post("/api/knowledge/upload")
+async def upload_knowledge_document(
+    file: UploadFile = File(...),
+    title: str = Form(...),
+    document_type: str = Form("documentation"),
+    category: str = Form("general"),
+    tags: str = Form("[]")
+):
+    """Upload a knowledge document file."""
+    if not knowledge_base:
+        raise HTTPException(status_code=503, detail="Knowledge base not initialized")
+    
+    try:
+        # Read file content
+        content = await file.read()
+        content_str = content.decode('utf-8')
+        
+        # Parse tags
+        tags_list = json.loads(tags) if tags else []
+        
+        # Determine format from filename
+        file_ext = Path(file.filename).suffix.lower()
+        if file_ext == '.md':
+            content_format = ContentFormat.MARKDOWN
+        elif file_ext == '.json':
+            content_format = ContentFormat.JSON
+        else:
+            content_format = ContentFormat.TEXT
+        
+        # Create document
+        doc_type = (
+            DocumentType(document_type)
+            if document_type in [t.value for t in DocumentType]
+            else DocumentType.SPECIFICATION
+        )
+        
+        metadata = DocumentMetadata(
+            title=title,
+            category_path=[category],
+            tags=tags_list
+        )
+        
+        document = KnowledgeDocument(
+            id=Path(file.filename).stem,
+            title=title,
+            content=content_str,
+            document_type=doc_type,
+            content_format=content_format,
+            metadata=metadata,
+            file_path=str(knowledge_base.storage_path / file.filename)
+        )
+        
+        # Add to knowledge base
+        knowledge_base.add_document(document)
+        
+        logger.info(f"Uploaded document: {document.id}")
+        
+        return {
+            "success": True,
+            "document_id": document.id,
+            "message": f"Document '{title}' uploaded successfully"
+        }
+        
+    except Exception as e:
+        logger.error(f"Upload error: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail=str(e))
 
 
-class ProjectUpdate(BaseModel):
-    """Update project request."""
-    name: Optional[str] = None
-    description: Optional[str] = None
-    tags: Optional[list[str]] = None
+@app.post("/api/knowledge/create", response_model=KnowledgeDocumentResponse)
+async def create_knowledge_document(request: KnowledgeDocumentRequest):
+    """Create a new knowledge document from text."""
+    if not knowledge_base:
+        raise HTTPException(status_code=503, detail="Knowledge base not initialized")
+    
+    try:
+        # Generate document ID from title
+        doc_id = request.title.lower().replace(' ', '_').replace('-', '_')
+        
+        # Determine document type
+        doc_type = (
+            DocumentType(request.document_type)
+            if request.document_type in [t.value for t in DocumentType]
+            else DocumentType.SPECIFICATION
+        )
+        
+        # Determine content format
+        content_format = ContentFormat(request.format) if request.format in [f.value for f in ContentFormat] else ContentFormat.MARKDOWN
+        
+        # Create metadata
+        metadata = DocumentMetadata(
+            title=request.title,
+            category_path=[request.category],
+            tags=request.tags
+        )
+        
+        # Create document
+        document = KnowledgeDocument(
+            id=doc_id,
+            title=request.title,
+            content=request.content,
+            document_type=doc_type,
+            content_format=content_format,
+            metadata=metadata,
+            file_path=str(knowledge_base.storage_path / f"{doc_id}.{request.format}")
+        )
+        
+        # Add to knowledge base
+        knowledge_base.add_document(document)
+        
+        logger.info(f"Created document: {document.id}")
+        
+        return KnowledgeDocumentResponse(
+            id=document.id,
+            title=document.title,
+            document_type=document.document_type.value,
+            category=request.category,
+            tags=request.tags,
+            created_at=document.created_at.isoformat(),
+            ingested=True,  # Newly created documents are automatically ingested
+            file_path=document.file_path
+        )
+        
+    except Exception as e:
+        logger.error(f"Create document error: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail=str(e))
 
 
-class ProjectResponse(BaseModel):
-    """Project response."""
+@app.get("/api/knowledge/documents", response_model=list[KnowledgeDocumentResponse])
+async def list_knowledge_documents():
+    """List all knowledge documents with ingestion status."""
+    if not knowledge_base:
+        raise HTTPException(status_code=503, detail="Knowledge base not initialized")
+    
+    try:
+        documents = []
+        
+        # Get all documents from knowledge base
+        for doc_id, doc in knowledge_base._documents.items():
+            documents.append(KnowledgeDocumentResponse(
+                id=doc.id,
+                title=doc.title,
+                document_type=doc.document_type.value,
+                category=doc.metadata.category_path[0] if doc.metadata.category_path else "general",
+                tags=doc.metadata.tags,
+                created_at=doc.created_at.isoformat(),
+                ingested=True,  # Documents in knowledge base are ingested
+                file_path=doc.file_path
+            ))
+        
+        # Check for files in storage that aren't ingested yet
+        if knowledge_base.storage_path.exists():
+            for file_path in knowledge_base.storage_path.glob("*.md"):
+                if file_path.stem not in knowledge_base._documents:
+                    documents.append(KnowledgeDocumentResponse(
+                        id=file_path.stem,
+                        title=file_path.stem.replace('_', ' ').title(),
+                        document_type="documentation",
+                        category="general",
+                        tags=[],
+                        created_at=datetime.fromtimestamp(file_path.stat().st_ctime).isoformat(),
+                        ingested=False,
+                        file_path=str(file_path)
+                    ))
+        
+        return documents
+        
+    except Exception as e:
+        logger.error(f"List documents error: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.get("/api/knowledge/status", response_model=IngestionStatusResponse)
+async def get_ingestion_status():
+    """Get ingestion status of all documents."""
+    if not knowledge_base:
+        raise HTTPException(status_code=503, detail="Knowledge base not initialized")
+    
+    try:
+        documents = []
+        ingested_count = 0
+        not_ingested_count = 0
+        
+        # Get ingested documents
+        for doc_id, doc in knowledge_base._documents.items():
+            documents.append({
+                "id": doc.id,
+                "title": doc.title,
+                "type": doc.document_type.value,
+                "category": doc.metadata.category_path[0] if doc.metadata.category_path else "general",
+                "ingested": True,
+                "file_path": doc.file_path,
+                "created_at": doc.created_at.isoformat()
+            })
+            ingested_count += 1
+        
+        # Check for non-ingested files
+        if knowledge_base.storage_path.exists():
+            for file_path in knowledge_base.storage_path.glob("*.md"):
+                if file_path.stem not in knowledge_base._documents and file_path.name not in ["documents.json", "index.json"]:
+                    documents.append({
+                        "id": file_path.stem,
+                        "title": file_path.stem.replace('_', ' ').title(),
+                        "type": "documentation",
+                        "category": "general",
+                        "ingested": False,
+                        "file_path": str(file_path),
+                        "created_at": datetime.fromtimestamp(file_path.stat().st_ctime).isoformat()
+                    })
+                    not_ingested_count += 1
+        
+        return IngestionStatusResponse(
+            total_documents=len(documents),
+            ingested_count=ingested_count,
+            not_ingested_count=not_ingested_count,
+            documents=documents
+        )
+        
+    except Exception as e:
+        logger.error(f"Get status error: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.post("/api/knowledge/ingest/{document_id}")
+async def ingest_document(document_id: str):
+    """Ingest a document into the knowledge base."""
+    if not knowledge_base:
+        raise HTTPException(status_code=503, detail="Knowledge base not initialized")
+    
+    try:
+        # Find the document file
+        doc_file = knowledge_base.storage_path / f"{document_id}.md"
+        if not doc_file.exists():
+            doc_file = knowledge_base.storage_path / f"{document_id}.json"
+        
+        if not doc_file.exists():
+            raise HTTPException(status_code=404, detail=f"Document file not found: {document_id}")
+        
+        # Read content
+        with open(doc_file, 'r', encoding='utf-8') as f:
+            content = f.read()
+        
+        # Determine format
+        content_format = ContentFormat.MARKDOWN if doc_file.suffix == '.md' else ContentFormat.JSON
+        
+        # Create document
+        metadata = DocumentMetadata(
+            title=document_id.replace('_', ' ').title(),
+            category_path=["general"],
+            tags=[]
+        )
+        
+        document = KnowledgeDocument(
+            id=document_id,
+            title=metadata.title,
+            content=content,
+            document_type=DocumentType.SPECIFICATION,
+            content_format=content_format,
+            metadata=metadata,
+            file_path=str(doc_file)
+        )
+        
+        # Add to knowledge base
+        knowledge_base.add_document(document)
+        
+        logger.info(f"Ingested document: {document_id}")
+        
+        return {
+            "success": True,
+            "document_id": document_id,
+            "message": f"Document '{document_id}' ingested successfully"
+        }
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Ingest error: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.delete("/api/knowledge/{document_id}")
+async def delete_knowledge_document(document_id: str):
+    """Delete a knowledge document."""
+    if not knowledge_base:
+        raise HTTPException(status_code=503, detail="Knowledge base not initialized")
+    
+    try:
+        knowledge_base.delete_document(document_id)
+        
+        logger.info(f"Deleted document: {document_id}")
+        
+        return {
+            "success": True,
+            "message": f"Document '{document_id}' deleted successfully"
+        }
+        
+    except Exception as e:
+        logger.error(f"Delete error: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+# Template Endpoints
+
+
+class TemplateResponse(BaseModel):
+    """Template response model."""
+
     id: str
     name: str
     description: str
-    path: str
-    lastModified: str
-    contractCount: int
-    tags: list[str]
+    category: dict
+    version: str
+    created_by: str
+    created_at: str
+    updated_at: str | None
+    is_custom: bool
+    usage_count: int
+    popularity_score: float
+    average_rating: float | None
 
 
-class ContractSave(BaseModel):
-    """Save contract request."""
-    projectId: str
-    contractName: str
-    content: str
-    format: str
-    metadata: dict
+class TemplateCategoryResponse(BaseModel):
+    """Template category response."""
+
+    name: str
+    industry: str | None
+    use_case: str
+    complexity_level: str
+    count: int
 
 
-class ContractLoad(BaseModel):
-    """Load contract response."""
-    content: str
-    format: str
-    metadata: dict
-    lastModified: str
+# Initialize template manager on startup
+template_manager = None
 
 
-# ============================================================================
-# Project Management Endpoints
-# ============================================================================
-
-@app.post("/projects/create", response_model=ProjectResponse)
-async def create_project(project: ProjectCreate):
-    """Create a new project directory structure."""
+@app.on_event("startup")
+async def init_template_manager():
+    """Initialize template manager."""
+    global template_manager
     try:
-        project_path = Path(project.path)
-        
-        # Create project directory
-        project_path.mkdir(parents=True, exist_ok=True)
-        
-        # Create subdirectories
-        (project_path / "contracts").mkdir(exist_ok=True)
-        (project_path / "exports").mkdir(exist_ok=True)
-        
-        # Create project metadata file
-        project_id = project_path.name
-        metadata = {
-            "id": project_id,
-            "name": project.name,
-            "description": project.description,
-            "path": str(project_path),
-            "tags": project.tags,
-            "created": datetime.now().isoformat(),
-            "lastModified": datetime.now().isoformat(),
-        }
-        
-        metadata_file = project_path / "project.json"
-        with open(metadata_file, "w") as f:
-            json.dump(metadata, f, indent=2)
-        
-        # Count contracts
-        contract_count = len(list((project_path / "contracts").glob("*.yaml"))) + \
-                        len(list((project_path / "contracts").glob("*.json")))
-        
-        logger.info(f"Created project: {project.name} at {project_path}")
-        
-        return ProjectResponse(
-            id=project_id,
-            name=project.name,
-            description=project.description,
-            path=str(project_path),
-            lastModified=metadata["lastModified"],
-            contractCount=contract_count,
-            tags=project.tags,
+        from backend.storage.local import LocalFileStorage
+        from backend.storage.template_storage import LocalTemplateStorage
+        from backend.templates.manager import TemplateManager
+
+        file_storage = LocalFileStorage(base_path="data")
+        template_storage = LocalTemplateStorage(
+            file_storage=file_storage, templates_dir=config.templates_dir
         )
-        
+        template_manager = TemplateManager(storage=template_storage)
+        logger.info("Template manager initialized successfully")
     except Exception as e:
-        logger.error(f"Failed to create project: {e}", exc_info=True)
-        raise HTTPException(status_code=500, detail=str(e)) from e
+        logger.error(f"Failed to initialize template manager: {e}")
 
 
-@app.get("/projects/list")
-async def list_projects(base_path: str):
-    """List all projects in the base path."""
+@app.get("/api/templates", response_model=list[TemplateResponse])
+async def list_templates(
+    category: str | None = None,
+    industry: str | None = None,
+    complexity: str | None = None,
+    search: str | None = None,
+):
+    """List all templates with optional filters."""
+    if not template_manager:
+        raise HTTPException(status_code=503, detail="Template manager not initialized")
+
     try:
-        base = Path(base_path)
-        if not base.exists():
-            return []
-        
-        projects = []
-        
-        # Find all project.json files
-        for project_file in base.rglob("project.json"):
+        from backend.templates.models import ComplexityLevel
+
+        # Convert complexity string to enum if provided
+        complexity_level = None
+        if complexity:
             try:
-                with open(project_file) as f:
-                    metadata = json.load(f)
-                
-                project_path = project_file.parent
-                
-                # Count contracts
-                contract_count = len(list((project_path / "contracts").glob("*.yaml"))) + \
-                                len(list((project_path / "contracts").glob("*.json")))
-                
-                projects.append(ProjectResponse(
-                    id=metadata.get("id", project_path.name),
-                    name=metadata.get("name", project_path.name),
-                    description=metadata.get("description", ""),
-                    path=str(project_path),
-                    lastModified=metadata.get("lastModified", datetime.now().isoformat()),
-                    contractCount=contract_count,
-                    tags=metadata.get("tags", []),
-                ))
-            except Exception as e:
-                logger.warning(f"Failed to load project {project_file}: {e}")
-                continue
-        
-        return projects
-        
-    except Exception as e:
-        logger.error(f"Failed to list projects: {e}", exc_info=True)
-        raise HTTPException(status_code=500, detail=str(e)) from e
+                complexity_level = ComplexityLevel(complexity.lower())
+            except ValueError:
+                raise HTTPException(
+                    status_code=400, detail=f"Invalid complexity level: {complexity}"
+                )
 
-
-@app.put("/projects/{project_id}/update")
-async def update_project(project_id: str, updates: ProjectUpdate, base_path: str):
-    """Update project metadata."""
-    try:
-        # Find project
-        base = Path(base_path)
-        project_path = None
-        
-        for project_file in base.rglob("project.json"):
-            with open(project_file) as f:
-                metadata = json.load(f)
-            if metadata.get("id") == project_id:
-                project_path = project_file.parent
-                break
-        
-        if not project_path:
-            raise HTTPException(status_code=404, detail="Project not found")
-        
-        # Load current metadata
-        metadata_file = project_path / "project.json"
-        with open(metadata_file) as f:
-            metadata = json.load(f)
-        
-        # Update fields
-        if updates.name:
-            metadata["name"] = updates.name
-        if updates.description is not None:
-            metadata["description"] = updates.description
-        if updates.tags is not None:
-            metadata["tags"] = updates.tags
-        
-        metadata["lastModified"] = datetime.now().isoformat()
-        
-        # Save metadata
-        with open(metadata_file, "w") as f:
-            json.dump(metadata, f, indent=2)
-        
-        # Count contracts
-        contract_count = len(list((project_path / "contracts").glob("*.yaml"))) + \
-                        len(list((project_path / "contracts").glob("*.json")))
-        
-        return ProjectResponse(
-            id=metadata["id"],
-            name=metadata["name"],
-            description=metadata["description"],
-            path=str(project_path),
-            lastModified=metadata["lastModified"],
-            contractCount=contract_count,
-            tags=metadata["tags"],
-        )
-        
-    except HTTPException:
-        raise
-    except Exception as e:
-        logger.error(f"Failed to update project: {e}", exc_info=True)
-        raise HTTPException(status_code=500, detail=str(e)) from e
-
-
-@app.delete("/projects/{project_id}/delete")
-async def delete_project(project_id: str, base_path: str):
-    """Delete a project and all its contents."""
-    try:
-        # Find project
-        base = Path(base_path)
-        project_path = None
-        
-        for project_file in base.rglob("project.json"):
-            with open(project_file) as f:
-                metadata = json.load(f)
-            if metadata.get("id") == project_id:
-                project_path = project_file.parent
-                break
-        
-        if not project_path:
-            raise HTTPException(status_code=404, detail="Project not found")
-        
-        # Delete project directory
-        import shutil
-        shutil.rmtree(project_path)
-        
-        logger.info(f"Deleted project: {project_id}")
-        
-        return {"success": True, "message": "Project deleted successfully"}
-        
-    except HTTPException:
-        raise
-    except Exception as e:
-        logger.error(f"Failed to delete project: {e}", exc_info=True)
-        raise HTTPException(status_code=500, detail=str(e)) from e
-
-
-@app.post("/projects/{project_id}/contracts/save")
-async def save_contract(project_id: str, contract: ContractSave, base_path: str):
-    """Save a contract to a project."""
-    try:
-        # Find project
-        base = Path(base_path)
-        project_path = None
-        
-        for project_file in base.rglob("project.json"):
-            with open(project_file) as f:
-                metadata = json.load(f)
-            if metadata.get("id") == project_id:
-                project_path = project_file.parent
-                break
-        
-        if not project_path:
-            raise HTTPException(status_code=404, detail="Project not found")
-        
-        # Save contract
-        contracts_dir = project_path / "contracts"
-        contracts_dir.mkdir(exist_ok=True)
-        
-        extension = "yaml" if contract.format == "yaml" else "json"
-        contract_file = contracts_dir / f"{contract.contractName}.{extension}"
-        
-        with open(contract_file, "w") as f:
-            f.write(contract.content)
-        
-        # Save metadata
-        metadata_file = contracts_dir / f"{contract.contractName}.meta.json"
-        contract_metadata = {
-            **contract.metadata,
-            "lastModified": datetime.now().isoformat(),
-        }
-        with open(metadata_file, "w") as f:
-            json.dump(contract_metadata, f, indent=2)
-        
-        # Update project lastModified
-        project_metadata_file = project_path / "project.json"
-        with open(project_metadata_file) as f:
-            project_metadata = json.load(f)
-        project_metadata["lastModified"] = datetime.now().isoformat()
-        with open(project_metadata_file, "w") as f:
-            json.dump(project_metadata, f, indent=2)
-        
-        logger.info(f"Saved contract: {contract.contractName} to project {project_id}")
-        
-        return {"success": True, "message": "Contract saved successfully"}
-        
-    except HTTPException:
-        raise
-    except Exception as e:
-        logger.error(f"Failed to save contract: {e}", exc_info=True)
-        raise HTTPException(status_code=500, detail=str(e)) from e
-
-
-@app.get("/projects/{project_id}/contracts/{contract_name}/load")
-async def load_contract(project_id: str, contract_name: str, base_path: str):
-    """Load a contract from a project."""
-    try:
-        # Find project
-        base = Path(base_path)
-        project_path = None
-        
-        for project_file in base.rglob("project.json"):
-            with open(project_file) as f:
-                metadata = json.load(f)
-            if metadata.get("id") == project_id:
-                project_path = project_file.parent
-                break
-        
-        if not project_path:
-            raise HTTPException(status_code=404, detail="Project not found")
-        
-        # Find contract file
-        contracts_dir = project_path / "contracts"
-        contract_file = None
-        contract_format = None
-        
-        for ext in ["yaml", "json"]:
-            candidate = contracts_dir / f"{contract_name}.{ext}"
-            if candidate.exists():
-                contract_file = candidate
-                contract_format = ext
-                break
-        
-        if not contract_file:
-            raise HTTPException(status_code=404, detail="Contract not found")
-        
-        # Load contract
-        with open(contract_file) as f:
-            content = f.read()
-        
-        # Load metadata
-        metadata_file = contracts_dir / f"{contract_name}.meta.json"
-        if metadata_file.exists():
-            with open(metadata_file) as f:
-                contract_metadata = json.load(f)
+        # Search templates if query provided
+        if search:
+            templates = template_manager.search_templates(
+                query=search, category_filter=category, industry_filter=industry
+            )
         else:
-            contract_metadata = {}
-        
-        # Get file modification time
-        last_modified = datetime.fromtimestamp(contract_file.stat().st_mtime).isoformat()
-        
-        return ContractLoad(
-            content=content,
-            format=contract_format,
-            metadata=contract_metadata,
-            lastModified=last_modified,
-        )
-        
+            # List templates with filters
+            templates = template_manager.get_templates_by_category(
+                category_name=category,
+                industry=industry,
+                complexity_level=complexity_level,
+            )
+
+        # Convert to response format
+        response = []
+        for template in templates:
+            response.append(
+                TemplateResponse(
+                    id=template.id,
+                    name=template.name,
+                    description=template.description,
+                    category=template.category.model_dump(),
+                    version=template.version,
+                    created_by=template.created_by,
+                    created_at=template.created_at.isoformat(),
+                    updated_at=(
+                        template.updated_at.isoformat() if template.updated_at else None
+                    ),
+                    is_custom=template.is_custom,
+                    usage_count=template.usage_metrics.usage_count,
+                    popularity_score=template.get_popularity_score(),
+                    average_rating=template.get_average_rating(),
+                )
+            )
+
+        logger.info(f"Listed {len(response)} templates")
+        return response
+
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Failed to load contract: {e}", exc_info=True)
-        raise HTTPException(status_code=500, detail=str(e)) from e
+        logger.error(f"List templates error: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail=str(e))
 
 
-@app.get("/projects/{project_id}/contracts/list")
-async def list_contracts(project_id: str, base_path: str):
-    """List all contracts in a project."""
+@app.get("/api/templates/{template_id}")
+async def get_template(template_id: str):
+    """Get a specific template by ID."""
+    if not template_manager:
+        raise HTTPException(status_code=503, detail="Template manager not initialized")
+
     try:
-        # Find project
-        base = Path(base_path)
-        project_path = None
-        
-        for project_file in base.rglob("project.json"):
-            with open(project_file) as f:
-                metadata = json.load(f)
-            if metadata.get("id") == project_id:
-                project_path = project_file.parent
-                break
-        
-        if not project_path:
-            raise HTTPException(status_code=404, detail="Project not found")
-        
-        # List contracts
-        contracts_dir = project_path / "contracts"
-        if not contracts_dir.exists():
-            return []
-        
-        contracts = []
-        
-        for contract_file in contracts_dir.glob("*.yaml"):
-            if contract_file.stem.endswith(".meta"):
-                continue
-            
-            # Load metadata
-            metadata_file = contracts_dir / f"{contract_file.stem}.meta.json"
-            if metadata_file.exists():
-                with open(metadata_file) as f:
-                    contract_metadata = json.load(f)
-            else:
-                contract_metadata = {}
-            
-            last_modified = datetime.fromtimestamp(contract_file.stat().st_mtime).isoformat()
-            
-            contracts.append({
-                "name": contract_file.stem,
-                "format": "yaml",
-                "lastModified": last_modified,
-                "metadata": contract_metadata,
-            })
-        
-        for contract_file in contracts_dir.glob("*.json"):
-            if contract_file.stem.endswith(".meta"):
-                continue
-            
-            # Load metadata
-            metadata_file = contracts_dir / f"{contract_file.stem}.meta.json"
-            if metadata_file.exists():
-                with open(metadata_file) as f:
-                    contract_metadata = json.load(f)
-            else:
-                contract_metadata = {}
-            
-            last_modified = datetime.fromtimestamp(contract_file.stat().st_mtime).isoformat()
-            
-            contracts.append({
-                "name": contract_file.stem,
-                "format": "json",
-                "lastModified": last_modified,
-                "metadata": contract_metadata,
-            })
-        
-        return contracts
-        
+        template = template_manager.get_template(template_id)
+
+        return {
+            "id": template.id,
+            "name": template.name,
+            "description": template.description,
+            "category": template.category.model_dump(),
+            "content": template.content,
+            "version": template.version,
+            "created_by": template.created_by,
+            "created_at": template.created_at.isoformat(),
+            "updated_at": (
+                template.updated_at.isoformat() if template.updated_at else None
+            ),
+            "is_custom": template.is_custom,
+            "base_template_id": template.base_template_id,
+            "usage_metrics": template.usage_metrics.model_dump(),
+            "popularity_score": template.get_popularity_score(),
+            "average_rating": template.get_average_rating(),
+        }
+
+    except Exception as e:
+        if "not found" in str(e).lower():
+            raise HTTPException(status_code=404, detail=f"Template not found: {template_id}")
+        logger.error(f"Get template error: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.get("/api/templates/categories/list", response_model=list[TemplateCategoryResponse])
+async def list_template_categories():
+    """Get available template categories with counts."""
+    if not template_manager:
+        raise HTTPException(status_code=503, detail="Template manager not initialized")
+
+    try:
+        # Get all templates
+        all_templates = template_manager.get_templates_by_category()
+
+        # Group by category
+        categories_map = {}
+        for template in all_templates:
+            key = (
+                template.category.name,
+                template.category.industry,
+                template.category.use_case,
+                template.category.complexity_level.value,
+            )
+
+            if key not in categories_map:
+                categories_map[key] = {
+                    "name": template.category.name,
+                    "industry": template.category.industry,
+                    "use_case": template.category.use_case,
+                    "complexity_level": template.category.complexity_level.value,
+                    "count": 0,
+                }
+
+            categories_map[key]["count"] += 1
+
+        # Convert to response format
+        response = [
+            TemplateCategoryResponse(**cat_data)
+            for cat_data in categories_map.values()
+        ]
+
+        # Sort by count descending
+        response.sort(key=lambda x: x.count, reverse=True)
+
+        logger.info(f"Listed {len(response)} template categories")
+        return response
+
+    except Exception as e:
+        logger.error(f"List categories error: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.post("/api/templates/{template_id}/use")
+async def record_template_usage(template_id: str):
+    """Record usage of a template."""
+    if not template_manager:
+        raise HTTPException(status_code=503, detail="Template manager not initialized")
+
+    try:
+        template_manager.record_template_usage(template_id)
+
+        return {
+            "success": True,
+            "message": f"Usage recorded for template: {template_id}",
+        }
+
+    except Exception as e:
+        logger.error(f"Record usage error: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+class RatingRequest(BaseModel):
+    """Rating request."""
+
+    rating: float
+
+
+@app.post("/api/templates/{template_id}/rate")
+async def rate_template(template_id: str, request: RatingRequest):
+    """Add a rating for a template."""
+    if not template_manager:
+        raise HTTPException(status_code=503, detail="Template manager not initialized")
+
+    try:
+        if not 1.0 <= request.rating <= 5.0:
+            raise HTTPException(
+                status_code=400, detail="Rating must be between 1.0 and 5.0"
+            )
+
+        template_manager.add_template_rating(template_id, request.rating)
+
+        return {
+            "success": True,
+            "message": f"Rating added for template: {template_id}",
+        }
+
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Failed to list contracts: {e}", exc_info=True)
-        raise HTTPException(status_code=500, detail=str(e)) from e
+        logger.error(f"Rate template error: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+if __name__ == "__main__":
+    uvicorn.run(app, host="0.0.0.0", port=8000)

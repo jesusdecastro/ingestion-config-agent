@@ -41,6 +41,16 @@ export async function agentRoutes(app: FastifyInstance) {
         // Call Python agent (non-streaming for now)
         const response = await pythonBridge.chat({ message, context });
 
+        // Send source documents if available
+        if (response.source_documents && response.source_documents.length > 0) {
+          socket.send(
+            JSON.stringify({
+              type: 'sources',
+              sources: response.source_documents,
+            })
+          );
+        }
+
         // Send response content in chunks for better UX
         const words = response.response.split(' ');
         let currentChunk = '';

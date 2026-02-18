@@ -23,6 +23,16 @@ export interface ChatResponse {
     reason: string;
     originalContent: string;
   };
+  source_documents?: Array<{
+    id: string;
+    title: string;
+    type: string;
+    category: string;
+    file_path: string;
+    content: string;
+    tags: string[];
+    quality_score: number;
+  }>;
 }
 
 export interface ValidateRequest {
