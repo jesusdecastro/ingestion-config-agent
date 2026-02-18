@@ -1,5 +1,7 @@
 # Setup Guide
 
+> **⚠️ Proof of Concept**: This setup guide is for a POC development environment only. The system is not production-ready and should not be used for critical business processes or sensitive data.
+
 ## Prerequisites
 
 - Python 3.11+

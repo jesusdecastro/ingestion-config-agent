@@ -1,11 +1,35 @@
 # ODCS Agent - AI-Powered DataContract Assistant
 
-> **Proof of Concept**: AI agent for generating and validating ODCS (Open Data Contract Standard) DataContracts using AWS Bedrock and Strands Agents framework.
+> **⚠️ Proof of Concept**: This is an experimental POC for exploring AI-powered ODCS DataContract generation. The code is functional but not production-ready. Expect rough edges, incomplete error handling, and areas needing refactoring.
 
 [![Python](https://img.shields.io/badge/Python-3.11+-blue.svg)](https://www.python.org/downloads/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.0+-blue.svg)](https://www.typescriptlang.org/)
 [![AWS Bedrock](https://img.shields.io/badge/AWS-Bedrock-orange.svg)](https://aws.amazon.com/bedrock/)
-[![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+[![Status](https://img.shields.io/badge/Status-POC-yellow.svg)](docs/status/2026-02-18-agent-fixes.md)
+
+## ⚠️ POC Disclaimer
+
+**This is a Proof of Concept, not production software.**
+
+**What this means:**
+- ✅ **Functional**: Core features work and demonstrate the concept
+- ⚠️ **Incomplete**: Missing comprehensive error handling, edge case coverage
+- ⚠️ **Unoptimized**: Performance and scalability not prioritized
+- ⚠️ **Limited Testing**: Basic testing only, no comprehensive test suite
+- ⚠️ **Evolving**: APIs and architecture may change significantly
+- ⚠️ **Documentation**: May lag behind code changes
+
+**Use for:**
+- Exploring AI-powered contract generation
+- Understanding RAG system integration
+- Evaluating Strands Agents framework
+- Learning ODCS DataContract structure
+
+**Do NOT use for:**
+- Production deployments
+- Critical business processes
+- Sensitive data processing
+- High-availability requirements
 
 ## 📋 Table of Contents
 
@@ -217,6 +241,37 @@ odcs-agent/
 
 ## 🛠️ Development
 
+### Code Quality Status
+
+**⚠️ POC Code Quality Notice:**
+
+This codebase prioritizes functionality over polish. Expect:
+
+- **Inconsistent patterns**: Different approaches in different modules
+- **Minimal error handling**: Happy path focus, limited edge case coverage
+- **Limited validation**: Basic input validation only
+- **Sparse comments**: Code is mostly self-documenting but lacks context
+- **No comprehensive tests**: Manual testing only
+- **Technical debt**: Known areas needing refactoring
+
+**Areas Needing Improvement:**
+1. Error handling and recovery
+2. Input validation and sanitization
+3. Logging consistency and structure
+4. Test coverage (currently <10%)
+5. Code documentation and comments
+6. Performance optimization
+7. Security hardening
+
+**Before Production Use:**
+- Add comprehensive error handling
+- Implement retry logic for external calls
+- Add input validation at all boundaries
+- Create full test suite (unit, integration, e2e)
+- Security audit and penetration testing
+- Performance testing and optimization
+- Code review and refactoring
+
 ### Available Commands
 
 ```powershell
@@ -284,26 +339,72 @@ We welcome contributions! Please see [CONTRIBUTING.md](CONTRIBUTING.md) for:
 
 ## 📊 Project Status
 
-**Current Version**: 0.1.0 (Proof of Concept)
+**Current Version**: 0.1.0 (Proof of Concept)  
+**Last Updated**: 2026-02-18
 
-**Completed:**
-- ✅ Agent with Strands framework
-- ✅ RAG system with FAISS
-- ✅ Pydantic validation
-- ✅ Interactive IDE
-- ✅ Multi-language support
-- ✅ Knowledge base (23 documents)
+### ✅ What Works
 
-**In Progress:**
-- 🚧 Automated testing suite
-- 🚧 Terraform deployment
-- 🚧 CI/CD pipeline
+- Agent generates ODCS contracts using Claude Sonnet 4.5
+- RAG system retrieves relevant documentation (23 documents)
+- Pydantic validation catches schema errors
+- Interactive IDE with Monaco editor
+- Multi-language support (EN, ES, FR)
+- Session management for saving work
+- Template system with 5 base templates
 
-**Planned:**
-- 📋 Schema versioning
-- 📋 Template marketplace
-- 📋 Collaborative editing
-- 📋 Contract diff/merge tools
+### ⚠️ Known Limitations
+
+**Code Quality:**
+- Minimal error handling in many paths
+- Limited input validation
+- Some code duplication
+- Inconsistent logging
+- No retry logic for AWS calls
+
+**Testing:**
+- No automated test suite
+- Manual testing only
+- No CI/CD pipeline
+- No performance testing
+
+**Features:**
+- Single-user only (no collaboration)
+- Local storage only (no S3 integration)
+- Limited to 23 documents in knowledge base
+- No schema versioning
+- No contract diff/merge tools
+
+**Infrastructure:**
+- Development environment only
+- No production deployment
+- No monitoring or alerting
+- No backup/recovery
+
+### 🚧 In Progress
+
+- Automated testing suite
+- Error handling improvements
+- Code refactoring and cleanup
+
+### 📋 Planned Improvements
+
+**Short Term (1-3 months):**
+- Comprehensive test suite (unit, integration, property-based)
+- Better error handling and user feedback
+- Code quality improvements (linting, type checking)
+- CI/CD pipeline setup
+
+**Medium Term (3-6 months):**
+- Schema versioning support
+- Template marketplace
+- S3 storage integration
+- Performance optimizations
+
+**Long Term (6-12 months):**
+- Production-ready deployment
+- Collaborative editing
+- Contract diff/merge tools
+- Enterprise features (SSO, RBAC, audit logs)
 
 ## 📝 License
 

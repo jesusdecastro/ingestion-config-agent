@@ -5,7 +5,20 @@ All notable changes to ODCS Agent will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+> **⚠️ POC Status**: This project is in Proof of Concept stage. Versions below 1.0.0 are experimental and may have breaking changes without notice.
+
 ## [Unreleased]
+
+### Planned
+- Comprehensive test suite (unit, integration, property-based)
+- CI/CD pipeline with GitHub Actions
+- Better error handling and retry logic
+- Code quality improvements (linting, refactoring)
+- Performance optimizations
+
+## [0.1.0] - 2026-02-18 - Initial POC Release
+
+> **⚠️ Proof of Concept**: This release demonstrates core functionality but is not production-ready. Known limitations include minimal error handling, no automated tests, and incomplete edge case coverage.
 
 ### Added
 - Multi-language support for agent responses (English, Spanish, French)

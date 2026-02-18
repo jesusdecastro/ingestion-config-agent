@@ -1,5 +1,7 @@
 # ODCS Agent Architecture
 
+> **⚠️ Proof of Concept**: This architecture document describes a POC system. The implementation is functional but not production-ready. Expect incomplete error handling, limited testing, and areas requiring refactoring before production use.
+
 **Version**: 0.1.0  
 **Last Updated**: 2026-02-18  
 **Status**: Proof of Concept

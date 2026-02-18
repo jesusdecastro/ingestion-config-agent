@@ -1,6 +1,37 @@
 # Contributing to ODCS Agent
 
+> **⚠️ POC Status**: This is a proof of concept project. The code is functional but not production-ready. Contributions are welcome, but please understand the experimental nature of this codebase.
+
 Thank you for your interest in contributing to ODCS Agent! This document provides guidelines and instructions for contributing to the project.
+
+## 🎯 Current Focus
+
+As a POC, we're currently focused on:
+
+1. **Core functionality**: Making the agent work reliably
+2. **Documentation**: Keeping docs aligned with code
+3. **Bug fixes**: Addressing critical issues
+4. **Code cleanup**: Gradual refactoring and improvement
+
+**Not currently prioritizing:**
+- New features (unless critical)
+- Performance optimization
+- Production deployment
+- Comprehensive testing (coming soon)
+
+## ⚠️ Code Quality Expectations
+
+**For POC contributions:**
+- Functionality over perfection
+- Working code over perfect code
+- Quick iterations over extensive planning
+- Document assumptions and limitations
+
+**However, please still:**
+- Follow basic coding standards
+- Add docstrings to public functions
+- Test your changes manually
+- Update relevant documentation
 
 ## 📋 Table of Contents
 
