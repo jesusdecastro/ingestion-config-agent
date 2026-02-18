@@ -25,6 +25,7 @@ class RAGResponse(ODCSBaseModel):
     confidence: float
     related_topics: list[str] = []
     context_used: dict[str, Any] = {}
+    source_documents: list[dict[str, Any]] = []  # Metadata for document viewer
 
 
 class RAGSystemError(Exception):
@@ -412,6 +413,7 @@ class RAGSystem:
                 sources=[],
                 confidence=0.0,
                 context_used=context or {},
+                source_documents=[],
             )
 
         # Extract source documents
@@ -426,12 +428,27 @@ class RAGSystem:
         # Extract related topics
         related_topics = self._extract_related_topics(sources)
 
+        # Prepare source document metadata for viewer
+        source_documents = []
+        for doc in sources:
+            source_documents.append({
+                "id": doc.id,
+                "title": doc.metadata.title,
+                "type": doc.document_type.value if hasattr(doc.document_type, "value") else str(doc.document_type),
+                "category": "/".join(doc.metadata.category_path),
+                "source": doc.metadata.source or doc.id,
+                "content": doc.content,
+                "tags": doc.metadata.tags,
+                "quality_score": doc.metadata.quality_score,
+            })
+
         return RAGResponse(
             answer=answer,
             sources=sources,
             confidence=confidence,
             related_topics=related_topics,
             context_used=context or {},
+            source_documents=source_documents,
         )
 
     def _calculate_response_confidence(
