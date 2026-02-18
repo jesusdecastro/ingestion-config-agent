@@ -71,6 +71,27 @@ class SearchResult(BaseModel):
     section: str | None = Field(None, description="Document section")
 
 
+class AgentActionType(str, Enum):
+    """Type of action the agent should take."""
+
+    GENERATE_CONTRACT = "generate_contract"
+    CONVERSATIONAL_RESPONSE = "conversational_response"
+
+
+class AgentActionDecision(BaseModel):
+    """Agent's decision on what action to take."""
+
+    action_type: AgentActionType = Field(
+        ..., description="Type of action to take"
+    )
+    reasoning: str = Field(
+        ..., description="Reasoning for the decision"
+    )
+    requires_context: bool = Field(
+        default=False, description="Whether current editor context is needed"
+    )
+
+
 class AgentResponse(BaseModel):
     """Agent response model."""
 

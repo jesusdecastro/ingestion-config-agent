@@ -177,6 +177,65 @@ class ODCSAgent:
         else:
             return "en"
 
+    def decide_action(
+        self, user_message: str, context: Optional[Dict[str, Any]] = None
+    ) -> "AgentActionDecision":
+        """
+        Decide what action to take based on user message.
+
+        :param user_message: User's message
+        :param context: Current editor context
+        :returns: AgentActionDecision with reasoning
+        """
+        from backend.models.system_models import AgentActionDecision, AgentActionType
+
+        # Build decision prompt
+        has_context = bool(context and context.get("datacontract"))
+        
+        decision_prompt = f"""Analyze this user message and decide what action to take.
+
+User message: "{user_message}"
+
+Current editor state: {"Has existing DataContract content" if has_context else "Empty editor"}
+
+Decide between:
+1. GENERATE_CONTRACT: User wants to create, modify, improve, or update a DataContract
+2. CONVERSATIONAL_RESPONSE: User is asking questions, seeking clarification, or having a conversation
+
+Examples of GENERATE_CONTRACT:
+- "Create a contract for customer data"
+- "Add anonymization to the contract"
+- "Improve the metadata section"
+- "Change the source to S3"
+- "Update the scheduling"
+
+Examples of CONVERSATIONAL_RESPONSE:
+- "What is ODCS?"
+- "How does anonymization work?"
+- "What fields are required?"
+- "Can you explain the metadata section?"
+
+Provide your decision with clear reasoning."""
+
+        try:
+            # Use structured output to get decision
+            response = self.agent.run(
+                decision_prompt,
+                output_schema=AgentActionDecision,
+            )
+            
+            logger.info(f"Agent decision: {response.action_type} - {response.reasoning}")
+            return response
+            
+        except Exception as e:
+            logger.error(f"Failed to get agent decision: {e}")
+            # Default to conversational if decision fails
+            return AgentActionDecision(
+                action_type=AgentActionType.CONVERSATIONAL_RESPONSE,
+                reasoning="Failed to analyze request, defaulting to conversation",
+                requires_context=False
+            )
+
     def generate_contract_structured(
         self, user_message: str, context: Optional[Dict[str, Any]] = None
     ) -> ODCSProposal:

@@ -196,16 +196,13 @@ async def chat_endpoint(request: ChatRequest):
             "session_id": request.sessionId,
         }
 
-        # Detect if this is a generation request
-        is_generation_request = any(
-            keyword in request.message.lower()
-            for keyword in [
-                "crea", "genera", "haz", "create", "generate", "make",
-                "modifica", "modify", "actualiza", "update", "cambia", "change"
-            ]
-        )
+        # Let the agent decide what action to take
+        logger.info("Agent analyzing request to decide action...")
+        decision = agent.decide_action(request.message, context)
         
-        if is_generation_request:
+        logger.info(f"Agent decision: {decision.action_type} - {decision.reasoning}")
+        
+        if decision.action_type == "generate_contract":
             # Use structured output for contract generation (NO TOOLS, NO LOOPS)
             logger.info("Generating contract with structured_output")
             
