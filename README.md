@@ -1,306 +1,325 @@
-# ODCS DataContract IDE
+# ODCS Agent - AI-Powered DataContract Assistant
 
-AI-powered IDE for creating and managing ODCS DataContracts with AWS Bedrock integration.
+> **Proof of Concept**: AI agent for generating and validating ODCS (Open Data Contract Standard) DataContracts using AWS Bedrock and Strands Agents framework.
+
+[![Python](https://img.shields.io/badge/Python-3.11+-blue.svg)](https://www.python.org/downloads/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5.0+-blue.svg)](https://www.typescriptlang.org/)
+[![AWS Bedrock](https://img.shields.io/badge/AWS-Bedrock-orange.svg)](https://aws.amazon.com/bedrock/)
+[![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+
+## 📋 Table of Contents
+
+- [Overview](#overview)
+- [Key Features](#key-features)
+- [Architecture](#architecture)
+- [Quick Start](#quick-start)
+- [Documentation](#documentation)
+- [Project Structure](#project-structure)
+- [Contributing](#contributing)
+- [License](#license)
+
+## 🎯 Overview
+
+ODCS Agent is an intelligent assistant that helps data engineers create, validate, and manage ODCS DataContracts for Databricks and AWS environments. It combines:
+
+- **AI-Powered Generation**: Uses Claude Sonnet 4.5 via AWS Bedrock to generate production-ready contracts
+- **RAG System**: Retrieves relevant ODCS specifications and examples using FAISS vector search
+- **Real-time Validation**: Validates contracts against Pydantic models with immediate feedback
+- **Interactive IDE**: Web-based editor with proposal system for reviewing and accepting changes
+- **Multi-language Support**: Responds in English, Spanish, or French based on user input
+
+### What is ODCS?
+
+[ODCS (Open Data Contract Standard)](https://github.com/bitol-io/open-data-contract-standard) is a specification for defining data contracts that describe:
+- Data structure and schema
+- Data quality rules
+- Ownership and governance
+- Ingestion schedules and sources
+- Transformation logic
+
+## ✨ Key Features
+
+### 🤖 Intelligent Agent
+- **Context-Aware**: Understands current editor content and conversation history
+- **Tool-Augmented**: Uses specialized tools for documentation search, validation, and template loading
+- **Streaming Responses**: Real-time feedback as the agent generates contracts
+- **Multi-turn Conversations**: Maintains context across multiple interactions
+
+### 📚 RAG Knowledge Base
+- **23 ODCS Documents**: Comprehensive specifications, examples, and best practices
+- **Semantic Search**: FAISS vector store with Bedrock Titan embeddings (1024 dimensions)
+- **Quality Scoring**: Ranks results by relevance and confidence
+- **Auto-Reingestion**: Easy updates when documentation changes
+
+### ✅ Validation System
+- **Pydantic Models**: Strict validation against ODCS v1.0.0 schema
+- **Detailed Errors**: Clear, actionable error messages with fix suggestions
+- **Field-Level Validation**: Validates individual sections and fields
+- **Production-Ready**: Ensures generated contracts are immediately usable
+
+### 🎨 Interactive IDE
+- **Monaco Editor**: Full-featured YAML editor with syntax highlighting
+- **Proposal System**: Review and accept/reject AI-generated changes
+- **Diff View**: See exactly what changed before accepting
+- **Session Management**: Save and load work sessions
 
 ## 🏗️ Architecture
 
-Modern monorepo with React frontend and Python backend:
+```
+┌─────────────────────────────────────────────────────────────┐
+│                     React Frontend (Vite)                    │
+│  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐      │
+│  │ Monaco Editor│  │ Chat Interface│  │ Session Mgmt │      │
+│  └──────────────┘  └──────────────┘  └──────────────┘      │
+└────────────────────────┬────────────────────────────────────┘
+                         │ HTTP/REST
+┌────────────────────────┴────────────────────────────────────┐
+│                   Node.js API Server                         │
+│  ┌──────────────────────────────────────────────────────┐   │
+│  │              FastAPI Python Bridge                    │   │
+│  └────────────────────┬─────────────────────────────────┘   │
+└───────────────────────┴─────────────────────────────────────┘
+                        │
+┌───────────────────────┴─────────────────────────────────────┐
+│                   ODCS Agent (Strands)                       │
+│  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐      │
+│  │ RAG System   │  │ Validation   │  │ Templates    │      │
+│  │ (FAISS)      │  │ (Pydantic)   │  │ (YAML)       │      │
+│  └──────────────┘  └──────────────┘  └──────────────┘      │
+└────────────────────────┬────────────────────────────────────┘
+                         │
+┌────────────────────────┴────────────────────────────────────┐
+│                    AWS Bedrock                               │
+│  ┌──────────────────────────────────────────────────────┐   │
+│  │  Claude Sonnet 4.5  │  Titan Embeddings v2          │   │
+│  └──────────────────────────────────────────────────────┘   │
+└─────────────────────────────────────────────────────────────┘
+```
 
-- **Frontend**: React + TypeScript + Vite
-- **API Layer**: Node.js (Fastify) + WebSocket
-- **Backend**: Python FastAPI bridge → Strands Agent → AWS Bedrock
-- **Ports**: Web (5173), API (3000), Python Bridge (8000)
+### Technology Stack
 
-All components use:
-- Python agent implementation (`backend/`)
-- AWS Bedrock Claude Sonnet 4.5
-- ODCS models and validation
-- RAG knowledge base
+**Backend:**
+- Python 3.11+ with Strands Agents framework
+- FastAPI for Python bridge
+- AWS Bedrock (Claude Sonnet 4.5, Titan Embeddings)
+- FAISS for vector search
+- Pydantic for validation
+
+**Frontend:**
+- React 18 with TypeScript
+- Vite for build tooling
+- Monaco Editor for code editing
+- TailwindCSS for styling
+
+**Infrastructure:**
+- Node.js API server (Express)
+- AWS SSO for authentication
+- Local development with hot reload
 
 ## 🚀 Quick Start
 
 ### Prerequisites
 
-```powershell
-# Install required tools
-npm install -g pnpm  # For Node.js dependencies
-# Install UV: https://docs.astral.sh/uv/getting-started/installation/
-irm https://astral.sh/uv/install.ps1 | iex
+- **Python 3.11+** with `uv` package manager
+- **Node.js 18+** with `pnpm`
+- **AWS Account** with Bedrock access
+- **AWS CLI** configured with SSO
+
+### Installation
+
+1. **Clone the repository**
+   ```bash
+   git clone https://github.com/your-org/odcs-agent.git
+   cd odcs-agent
+   ```
+
+2. **Setup Python environment**
+   ```powershell
+   .\make.ps1 setup
+   ```
+
+3. **Install Node.js dependencies**
+   ```powershell
+   .\make.ps1 web-install
+   ```
+
+4. **Configure AWS credentials**
+   ```powershell
+   .\make.ps1 aws-login
+   ```
+
+5. **Start the application**
+   ```powershell
+   .\make.ps1 server
+   ```
+
+6. **Open in browser**
+   ```
+   http://localhost:5173
+   ```
+
+### First Contract
+
+Try these commands in the chat:
+- English: "Generate a simple ODCS contract"
+- Spanish: "Genera un contrato ODCS simple"
+- French: "Générer un contrat ODCS simple"
+
+The agent will generate a valid contract and propose it for review.
+
+## 📖 Documentation
+
+### Core Documentation
+- **[Architecture Guide](docs/ARCHITECTURE.md)** - System design and components
+- **[Setup Guide](docs/SETUP.md)** - Detailed installation and configuration
+- **[Contributing Guide](CONTRIBUTING.md)** - How to contribute to the project
+
+### Technical Documentation
+- **[Agent Architecture](docs/design/agent-streaming-architecture.md)** - Strands agent implementation
+- **[RAG System](docs/design/rag-system-architecture.md)** - Knowledge base and retrieval
+- **[Validation Strategy](docs/design/validation-strategy.md)** - Pydantic validation approach
+
+### User Guides
+- **[Configuration Guide](docs/guides/configuration.md)** - Environment and settings
+- **[Agent Proposal Flow](docs/guides/agent-proposal-flow.md)** - How proposals work
+
+### Development
+- **[Make System](docs/development/make-system.md)** - Build commands and automation
+- **[SSL Certificate Setup](docs/development/quick-ssl-fix.md)** - Corporate network configuration
+
+## � Project Structure
+
 ```
-
-### Setup
-
-```powershell
-# 1. Install Python dependencies
-.\make.ps1 install
-
-# 2. Install Node.js dependencies
-.\make.ps1 web-install
-
-# 3. Configure AWS
-.\make.ps1 aws-login
-
-# 4. Validate setup
-.\make.ps1 validate
-```
-
-## 🎯 Running the Application
-
-### Full Stack (Recommended)
-
-```powershell
-# Start all services (Python bridge + API + Web)
-.\make.ps1 web-full
-```
-
-This starts:
-- Python Bridge: http://localhost:8000
-- API Server: http://localhost:3000
-- Web App: http://localhost:5173
-
-### Individual Services
-
-```powershell
-# Start only web frontend
-.\make.ps1 web-dev
-
-# Start only API server
-.\make.ps1 api-dev
-
-# Start only Python bridge
-.\make.ps1 python-bridge
-```
-
-## 📁 Project Structure
-
-```
-odcs-ide/
+odcs-agent/
 ├── apps/
-│   ├── api/              # Node.js API server (Fastify)
-│   │   ├── src/
-│   │   │   ├── app.ts    # Fastify app setup
-│   │   │   ├── server.ts # Server entry point
-│   │   │   └── routes/   # API routes
-│   │   └── python_bridge.py  # FastAPI bridge to Python agent
-│   └── web/              # React frontend (Vite)
-│       └── src/
-│           ├── components/  # React components
-│           ├── hooks/       # Custom hooks (WebSocket, etc)
-│           ├── stores/      # Zustand state management
-│           └── pages/       # Page components
-├── backend/              # Python backend
-│   ├── agent/            # Strands Agent implementation
-│   ├── models/           # ODCS Pydantic models
-│   ├── rag/              # RAG knowledge base
-│   ├── storage/          # Storage abstraction
-│   ├── templates/        # Template management
-│   └── tests/            # All tests (unit, integration, property)
-├── packages/shared/      # Shared TypeScript types
-├── data/                 # Data files (templates, knowledge base)
-├── docs/                 # Documentation
-└── make.ps1              # Build commands
+│   ├── api/              # Node.js API server
+│   │   ├── src/          # API routes and services
+│   │   └── python_bridge.py  # FastAPI bridge to Python
+│   └── web/              # React frontend
+│       └── src/          # React components and pages
+├── backend/
+│   ├── agent/            # Strands agent implementation
+│   ├── models/           # Pydantic ODCS models
+│   ├── rag/              # RAG system (FAISS, embeddings)
+│   ├── storage/          # Storage abstractions
+│   ├── templates/        # ODCS templates
+│   └── tests/            # Test suite
+├── data/
+│   └── knowledge_base/   # ODCS documentation (23 docs)
+│       ├── schemas/      # Pydantic schema reference
+│       ├── examples/     # Minimal valid contracts
+│       ├── documentation/# Section guides
+│       └── best_practices/  # Validation troubleshooting
+├── docs/                 # Project documentation
+├── infrastructure/       # Terraform modules (future)
+└── scripts/              # Build and utility scripts
 ```
 
-## 🔧 Development Commands
+## 🛠️ Development
 
-### React Web App
+### Available Commands
 
 ```powershell
-.\make.ps1 web-install    # Install Node.js dependencies
-.\make.ps1 web-dev        # Start React dev server
-.\make.ps1 web-build      # Build for production
-.\make.ps1 web-clean      # Clean build artifacts
-.\make.ps1 web-full       # Start full stack
-.\make.ps1 web-lint       # Check code quality with Biome
-.\make.ps1 web-format     # Format code with Biome
-.\make.ps1 web-check      # Check and fix code with Biome
-```
+# Development
+.\make.ps1 server         # Start full stack
+.\make.ps1 web-dev        # Frontend only
+.\make.ps1 api-dev        # API only
+.\make.ps1 python-bridge  # Python bridge only
 
-### Python Backend
-
-```powershell
-.\make.ps1 install        # Install Python dependencies
-.\make.ps1 test           # Run tests
-.\make.ps1 test-unit      # Run unit tests only
-.\make.ps1 test-coverage  # Run tests with coverage
-.\make.ps1 lint           # Check code quality
-.\make.ps1 format         # Format code
-.\make.ps1 clean          # Clean temporary files
-```
-
-### AWS
-
-```powershell
-.\make.ps1 aws-login      # Login to AWS SSO
-.\make.ps1 aws-whoami     # Show AWS identity
-.\make.ps1 aws-check      # Check AWS configuration
-.\make.ps1 aws-test-bedrock   # Test Bedrock access
-.\make.ps1 aws-test-claude    # Test Claude access
-```
-
-## 🔌 Integration Architecture
-
-### Application Flow
-
-```
-User Browser (React)
-    ↓ WebSocket
-Node.js API (Fastify)
-    ↓ HTTP
-Python Bridge (FastAPI)
-    ↓
-Strands Agent
-    ↓
-AWS Bedrock (Claude Sonnet 4.5)
-```
-
-## 🌐 API Endpoints
-
-### Python Bridge (Port 8000)
-
-- `GET /health` - Health check
-- `GET /aws/status` - Check AWS credentials status
-- `POST /aws/reconnect` - Reconnect to AWS SSO
-- `POST /agent/chat` - Send message to agent
-- `POST /agent/validate` - Validate contract
-- `POST /projects/create` - Create new project
-- `GET /projects/list` - List all projects
-- `POST /projects/{id}/contracts/save` - Save contract
-- `GET /projects/{id}/contracts/{name}/load` - Load contract
-
-### Node.js API (Port 3000)
-
-- `GET /health` - Health check
-- `GET /api/agent/ws` - WebSocket connection
-- `GET /api/templates` - List templates
-- `POST /api/templates` - Create template
-
-## 🧪 Testing
-
-```powershell
-# Python tests
-.\make.ps1 test           # All tests
+# Testing
+.\make.ps1 test           # Run all tests
 .\make.ps1 test-unit      # Unit tests only
-.\make.ps1 test-integration  # Integration tests only
 .\make.ps1 test-coverage  # With coverage report
 
-# Node.js tests
-pnpm test
+# Code Quality
+.\make.ps1 format         # Format Python code
+.\make.ps1 lint           # Check code quality
+.\make.ps1 web-check      # Check frontend code
+
+# Knowledge Base
+.\make.ps1 reingest-kb    # Rebuild FAISS index
+
+# AWS
+.\make.ps1 aws-check      # Verify AWS setup
+.\make.ps1 aws-login      # Login to AWS SSO
 ```
 
-## 📦 Building for Production
+### Running Tests
 
 ```powershell
-# Build React app
-.\make.ps1 web-build
+# All tests
+.\make.ps1 test
 
-# Output:
-# - apps/web/dist/     (Static files)
-# - apps/api/dist/     (Compiled JS)
+# Specific test types
+.\make.ps1 test-unit
+.\make.ps1 test-integration
+
+# With coverage
+.\make.ps1 test-coverage
 ```
 
-## 🔍 Troubleshooting
+### Code Style
 
-### Port Conflicts
-
-If ports are in use:
-- Web: Change `WebPort` in make.ps1
-- API: Change `ApiPort` in make.ps1
-- Python: Change `PythonBridgePort` in make.ps1
-
-### AWS Issues
-
-```powershell
-# Check AWS configuration
-.\make.ps1 aws-check
-
-# Re-login
-.\make.ps1 aws-login
-
-# Test Bedrock access
-.\make.ps1 aws-test-claude
-```
-
-### Dependencies
-
-```powershell
-# Clean and reinstall Python
-.\make.ps1 clean
-.\make.ps1 install
-
-# Clean and reinstall Node.js
-.\make.ps1 web-clean
-.\make.ps1 web-install
-```
-
-## 📚 Documentation
-
-- [Architecture](./docs/design/architecture.md)
-- [RAG System](./docs/design/rag-documentation-system.md)
-- [Biome Integration](./docs/development/biome-integration.md)
-- [AWS Reconnection](./docs/development/aws-reconnection-feature.md)
-- [Project Management](./docs/development/project-management-system.md)
-- [Setup Guide](./docs/guides/setup-nodejs-windows.md)
-
-## 🛠️ Tech Stack
-
-### Frontend (React)
-- React 18 + TypeScript
-- Vite (build tool)
-- TailwindCSS (styling)
-- Monaco Editor (code editor)
-- Zustand (state management)
-- React Query (data fetching)
-- **Biome** (linting + formatting, 25x faster than ESLint)
-
-### Backend (Node.js)
-- Fastify (web framework)
-- WebSocket support
-- TypeScript
-- Zod (validation)
-
-### Backend (Python)
-- FastAPI (API framework)
-- Strands Agents (AI orchestration)
-- AWS Bedrock (Claude Sonnet 4.5)
-- Pydantic (data validation)
-- FAISS (vector search)
-- Hypothesis (property-based testing)
-
-## 🔐 Environment Variables
-
-Create `.env` file in project root:
-
-```bash
-# AWS Configuration
-AWS_PROFILE=tribu-aws
-AWS_REGION=eu-west-1
-
-# LLM Configuration
-ODCS_LLM_MODEL_ID=eu.anthropic.claude-sonnet-4-5-20250929-v1:0
-ODCS_LLM_TEMPERATURE=0.1
-ODCS_LLM_MAX_TOKENS=4096
-
-# API Configuration
-PORT=3000
-PYTHON_BRIDGE_URL=http://localhost:8000
-
-# CORS
-CORS_ORIGIN=http://localhost:5173
-```
-
-## 📝 License
-
-Proprietary - Santander
+- **Python**: PEP 8, 88-char limit, type hints required
+- **TypeScript**: ESLint + Prettier
+- **Commits**: Conventional Commits format
 
 ## 🤝 Contributing
 
-1. Follow Python PEP 8 and TypeScript standards
-2. Run tests before committing: `.\make.ps1 test`
-3. Format code: `.\make.ps1 format` and `.\make.ps1 web-check`
-4. Update documentation
-5. Use `.\make.ps1` commands for all operations
+We welcome contributions! Please see [CONTRIBUTING.md](CONTRIBUTING.md) for:
+- Code of Conduct
+- Development workflow
+- Pull request process
+- Coding standards
 
-## 📞 Support
+### Quick Contribution Guide
 
-For issues or questions, contact the development team.
+1. Fork the repository
+2. Create a feature branch (`git checkout -b feature/amazing-feature`)
+3. Make your changes
+4. Run tests (`.\make.ps1 test`)
+5. Commit using conventional commits (`git commit -m "feat: add amazing feature"`)
+6. Push to your fork (`git push origin feature/amazing-feature`)
+7. Open a Pull Request
+
+## 📊 Project Status
+
+**Current Version**: 0.1.0 (Proof of Concept)
+
+**Completed:**
+- ✅ Agent with Strands framework
+- ✅ RAG system with FAISS
+- ✅ Pydantic validation
+- ✅ Interactive IDE
+- ✅ Multi-language support
+- ✅ Knowledge base (23 documents)
+
+**In Progress:**
+- 🚧 Automated testing suite
+- 🚧 Terraform deployment
+- 🚧 CI/CD pipeline
+
+**Planned:**
+- 📋 Schema versioning
+- 📋 Template marketplace
+- 📋 Collaborative editing
+- 📋 Contract diff/merge tools
+
+## 📝 License
+
+This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+
+## 🙏 Acknowledgments
+
+- [Strands Agents](https://github.com/strands-ai/strands-agents) - Agent framework
+- [ODCS](https://github.com/bitol-io/open-data-contract-standard) - Data contract standard
+- [AWS Bedrock](https://aws.amazon.com/bedrock/) - AI model hosting
+- [FAISS](https://github.com/facebookresearch/faiss) - Vector search
+
+## 📧 Contact
+
+For questions or support, please open an issue on GitHub.
+
+---
+
+**Built with ❤️ for the data engineering community**
