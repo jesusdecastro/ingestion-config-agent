@@ -137,9 +137,9 @@ All configuration is loaded from `.env` file. See `.env.example` for available o
 
 ```bash
 # AWS Configuration
-AWS_REGION=eu-west-1
-AWS_PROFILE=tribu-aws          # Profile for STS/Bedrock operations
-AWS_SSO_PROFILE=GR_Data        # Profile for SSO login
+AWS_REGION=your-region
+AWS_PROFILE=your-aws-profile          # Profile for STS/Bedrock operations
+AWS_SSO_PROFILE=your-sso-profile      # Profile for SSO login
 
 # LLM Configuration
 ODCS_LLM_MODEL_ID=eu.anthropic.claude-sonnet-4-5-20250929-v1:0

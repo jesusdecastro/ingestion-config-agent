@@ -177,8 +177,8 @@ class AgentFactory:
                     TokenRetrievalError,
                 )
 
-                # Always use tribu-aws profile (ignore AWS_PROFILE env var)
-                aws_profile = "tribu-aws"
+                # Use AWS profile from environment or config
+                aws_profile = config.aws.profile
                 logger.info("Using AWS profile: %s", aws_profile)
 
                 # Create session with profile
@@ -201,8 +201,8 @@ class AgentFactory:
                             )
                             raise  # Will be caught and trigger SSO login
                         raise Exception(
-                            "AWS SSO session expired. Please run:\n"
-                            "  aws sso login --profile GR_Data\n"
+                            f"AWS SSO session expired. Please run:\n"
+                            f"  aws sso login --profile {config.aws.sso_profile}\n"
                             "Then try again."
                         )
                     raise
@@ -221,8 +221,8 @@ class AgentFactory:
                 except ClientError as e:
                     if e.response["Error"]["Code"] == "AccessDeniedException":
                         raise Exception(
-                            "AWS credentials don't have permission to access "
-                            "Bedrock. Verify the tribu-aws role has Bedrock "
+                            f"AWS credentials don't have permission to access "
+                            f"Bedrock. Verify the {config.aws.profile} profile has Bedrock "
                             "permissions."
                         )
                     raise
@@ -247,7 +247,7 @@ class AgentFactory:
                     )
                     try:
                         result = subprocess.run(
-                            ["aws", "sso", "login", "--profile", "GR_Data"],
+                            ["aws", "sso", "login", "--profile", config.aws.sso_profile],
                             capture_output=True,
                             text=True,
                             timeout=120,  # 2 minute timeout
@@ -259,20 +259,20 @@ class AgentFactory:
                         else:
                             logger.error("AWS SSO login failed: %s", result.stderr)
                             raise Exception(
-                                "Automatic AWS SSO login failed. "
-                                "Please run manually:\n"
-                                "  aws sso login --profile GR_Data"
+                                f"Automatic AWS SSO login failed. "
+                                f"Please run manually:\n"
+                                f"  aws sso login --profile {config.aws.sso_profile}"
                             )
                     except subprocess.TimeoutExpired:
                         raise Exception(
-                            "AWS SSO login timed out. "
-                            "Please run manually:\n"
-                            "  aws sso login --profile GR_Data"
+                            f"AWS SSO login timed out. "
+                            f"Please run manually:\n"
+                            f"  aws sso login --profile {config.aws.sso_profile}"
                         )
                     except FileNotFoundError:
                         raise Exception(
-                            "AWS CLI not found. Please install AWS CLI and run:\n"
-                            "  aws sso login --profile GR_Data"
+                            f"AWS CLI not found. Please install AWS CLI and run:\n"
+                            f"  aws sso login --profile {config.aws.sso_profile}"
                         )
                 else:
                     # Final attempt failed

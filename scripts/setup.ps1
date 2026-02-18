@@ -5,7 +5,7 @@ param(
     [Parameter(Position=0)]
     [string]$Command = "help",
     
-    [string]$AwsProfile = "tribu-aws",
+    [string]$AwsProfile = "default",
     [string]$AwsRegion = "us-east-1",
     [string]$ClaudeModel = "anthropic.claude-3-5-sonnet-20241022-v2:0",
     [int]$StreamlitPort = 8501

@@ -28,10 +28,10 @@ function Get-OdcsConfig {
     Load-EnvFile | Out-Null
     
     return @{
-        # AWS Configuration
-        AwsProfile = if ($env:AWS_PROFILE) { $env:AWS_PROFILE } else { "tribu-aws" }
-        AwsSsoProfile = if ($env:AWS_SSO_PROFILE) { $env:AWS_SSO_PROFILE } else { "GR_Data" }
-        AwsRegion = if ($env:AWS_REGION) { $env:AWS_REGION } else { "eu-west-1" }
+        # AWS Configuration - MUST be set in .env file
+        AwsProfile = if ($env:AWS_PROFILE) { $env:AWS_PROFILE } else { "default" }
+        AwsSsoProfile = if ($env:AWS_SSO_PROFILE) { $env:AWS_SSO_PROFILE } else { "default" }
+        AwsRegion = if ($env:AWS_REGION) { $env:AWS_REGION } else { "us-east-1" }
         
         # LLM Configuration
         ClaudeModel = if ($env:ODCS_LLM_MODEL_ID) { $env:ODCS_LLM_MODEL_ID } else { "eu.anthropic.claude-sonnet-4-5-20250929-v1:0" }

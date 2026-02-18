@@ -51,9 +51,11 @@ cd odcs-ide
 Create `.env` file in project root:
 
 ```bash
-AWS_PROFILE=tribu-aws
-AWS_REGION=eu-west-1
-ODCS_LLM_MODEL_ID=eu.anthropic.claude-sonnet-4-5-20250929-v1:0
+# REQUIRED: Set your AWS profile and region
+AWS_PROFILE=your-aws-profile
+AWS_SSO_PROFILE=your-sso-profile
+AWS_REGION=your-region
+ODCS_LLM_MODEL_ID=your-model-id
 ODCS_LLM_TEMPERATURE=0.1
 PORT=3000
 PYTHON_BRIDGE_URL=http://localhost:8000

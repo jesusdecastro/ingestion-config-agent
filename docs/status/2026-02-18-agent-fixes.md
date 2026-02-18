@@ -141,8 +141,8 @@ After fixes:
 ### Agent Configuration
 - Framework: Strands Agents SDK
 - Model: Claude Sonnet 4.5 (via AWS Bedrock)
-- Region: eu-west-1
-- Profile: tribu-aws
+- Region: Configured via AWS_REGION
+- Profile: Configured via AWS_PROFILE
 
 ### RAG Configuration
 - Embeddings: amazon.titan-embed-text-v2:0

@@ -39,9 +39,9 @@ class AgentConfig:
 class AWSConfig:
     """AWS configuration."""
 
-    region: str = os.getenv("AWS_REGION", "eu-west-1")
-    profile: str = os.getenv("AWS_PROFILE", "tribu-aws")
-    sso_profile: str = os.getenv("AWS_SSO_PROFILE", "GR_Data")
+    region: str = os.getenv("AWS_REGION", "us-east-1")
+    profile: str = os.getenv("AWS_PROFILE", "default")
+    sso_profile: str = os.getenv("AWS_SSO_PROFILE", "default")
     s3_bucket: str = os.getenv("ODCS_S3_BUCKET", "")
     s3_prefix: str = os.getenv("ODCS_S3_PREFIX", "odcs-agent")
     bedrock_region: str = os.getenv("ODCS_BEDROCK_REGION", "eu-west-1")

@@ -181,9 +181,10 @@ pnpm format
 
 **Backend (.env)**
 ```bash
-AWS_PROFILE=tribu-aws
-AWS_REGION=eu-west-1
-BEDROCK_MODEL_ID=eu.anthropic.claude-sonnet-4-5-20250929-v1:0
+# Configure with your AWS settings
+AWS_PROFILE=your-aws-profile
+AWS_REGION=your-region
+BEDROCK_MODEL_ID=your-model-id
 ```
 
 **API (apps/api/.env)**
