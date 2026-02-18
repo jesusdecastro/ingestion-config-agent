@@ -1,0 +1,104 @@
+{
+  "id": "manufacturing_batch_processing_intermediate_iot_sensors",
+  "name": "IoT Sensor Data Accumulation",
+  "description": "Incremental accumulation of IoT sensor readings from manufacturing equipment",
+  "category": {
+    "name": "Manufacturing",
+    "industry": "manufacturing",
+    "use_case": "batch_processing",
+    "complexity_level": "intermediate",
+    "tags": ["manufacturing", "iot", "sensors", "accumulation", "time-series"]
+  },
+  "content": {
+    "metadata": {
+      "api_version": "1.0.0",
+      "kind": "DataContract",
+      "id": "mfg-iot-sensors-001",
+      "version": "1.1.0",
+      "status": "active",
+      "description": "Incremental ingestion of IoT sensor data from manufacturing floor equipment",
+      "tags": ["manufacturing", "iot", "sensors", "predictive-maintenance"],
+      "owner": "manufacturing-data-team",
+      "contact": "mfg-data@company.com"
+    },
+    "scheduling": {
+      "scheduler": "airflow",
+      "schedule": {
+        "frequency": "every_15_minutes",
+        "cron": "*/15 * * * *",
+        "timezone": "UTC"
+      },
+      "timeout": 600,
+      "dependencies": {
+        "in": ["iot_gateway_export"],
+        "out": ["predictive_maintenance", "quality_control"]
+      }
+    },
+    "technical_ingestion": {
+      "environment": {
+        "compute": "aws_glue",
+        "region": "eu-central-1",
+        "vpc": "vpc-prod-manufacturing",
+        "worker_type": "G.1X",
+        "number_of_workers": 3
+      },
+      "source": {
+        "type": "s3",
+        "bucket": "company-iot-data",
+        "prefix": "manufacturing/sensor_readings/",
+        "format": "parquet",
+        "compression": "snappy"
+      },
+      "target": {
+        "type": "redshift",
+        "cluster": "prod-manufacturing",
+        "database": "manufacturing_db",
+        "schema": "iot",
+        "table": "sensor_readings"
+      }
+    },
+    "functional_ingestion": {
+      "environment": {
+        "execution_date": "${EXECUTION_DATE}",
+        "execution_time": "${EXECUTION_TIME}",
+        "lookback_minutes": "20"
+      },
+      "ingestion": {
+        "type": "accumulation",
+        "mode": "incremental",
+        "accept_empty": true
+      },
+      "source": {
+        "file_pattern": "sensors_${EXECUTION_DATE}_${EXECUTION_TIME}*.parquet",
+        "partition_columns": ["reading_date", "reading_hour"],
+        "watermark_column": "reading_timestamp",
+        "expected_records": "min:0",
+        "time_series_config": {
+          "timestamp_column": "reading_timestamp",
+          "granularity": "1s",
+          "aggregation_window": "15m"
+        }
+      },
+      "target": {
+        "table_name": "sensor_readings",
+        "write_mode": "append",
+        "partition_by": ["reading_date", "reading_hour"],
+        "primary_key": ["sensor_id", "reading_timestamp"],
+        "sort_key": ["sensor_id", "reading_timestamp"],
+        "time_series_optimization": true
+      }
+    }
+  },
+  "version": "1.0.0",
+  "created_at": "2026-01-30T11:45:00Z",
+  "updated_at": null,
+  "created_by": "system",
+  "is_custom": false,
+  "base_template_id": null,
+  "usage_metrics": {
+    "usage_count": 0,
+    "last_used": null,
+    "popularity_score": 0.0,
+    "user_ratings": []
+  }
+}

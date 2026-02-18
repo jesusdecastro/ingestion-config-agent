@@ -1,0 +1,93 @@
+{
+  "id": "finance_batch_processing_beginner_daily_transactions",
+  "name": "Daily Transactions Snapshot",
+  "description": "Simple daily snapshot ingestion of financial transactions from S3 to Redshift",
+  "category": {
+    "name": "Finance",
+    "industry": "finance",
+    "use_case": "batch_processing",
+    "complexity_level": "beginner",
+    "tags": ["finance", "transactions", "snapshot", "s3", "redshift"]
+  },
+  "content": {
+    "metadata": {
+      "api_version": "1.0.0",
+      "kind": "DataContract",
+      "id": "fin-daily-transactions-001",
+      "version": "1.0.0",
+      "status": "active",
+      "description": "Daily snapshot of financial transactions for reporting",
+      "tags": ["finance", "transactions", "daily"],
+      "owner": "finance-data-team",
+      "contact": "finance-data@company.com"
+    },
+    "scheduling": {
+      "scheduler": "airflow",
+      "schedule": {
+        "frequency": "daily",
+        "cron": "0 2 * * *",
+        "timezone": "UTC"
+      },
+      "timeout": 3600,
+      "dependencies": {
+        "in": ["upstream_transaction_export"],
+        "out": ["downstream_reporting"]
+      }
+    },
+    "technical_ingestion": {
+      "environment": {
+        "compute": "aws_glue",
+        "region": "eu-west-1",
+        "vpc": "vpc-prod-data"
+      },
+      "source": {
+        "type": "s3",
+        "bucket": "company-raw-data",
+        "prefix": "finance/transactions/",
+        "format": "parquet",
+        "compression": "snappy"
+      },
+      "target": {
+        "type": "redshift",
+        "cluster": "prod-analytics",
+        "database": "finance_db",
+        "schema": "raw",
+        "table": "transactions"
+      }
+    },
+    "functional_ingestion": {
+      "environment": {
+        "execution_date": "${EXECUTION_DATE}",
+        "business_date": "${BUSINESS_DATE}"
+      },
+      "ingestion": {
+        "type": "snapshot",
+        "mode": "full",
+        "accept_empty": false
+      },
+      "source": {
+        "file_pattern": "transactions_${BUSINESS_DATE}.parquet",
+        "partition_columns": ["business_date"],
+        "expected_records": "min:1000"
+      },
+      "target": {
+        "table_name": "transactions",
+        "write_mode": "overwrite",
+        "partition_by": ["business_date"],
+        "primary_key": ["transaction_id"]
+      }
+    }
+  },
+  "version": "1.0.0",
+  "created_at": "2026-01-30T10:00:00Z",
+  "updated_at": null,
+  "created_by": "system",
+  "is_custom": false,
+  "base_template_id": null,
+  "usage_metrics": {
+    "usage_count": 0,
+    "last_used": null,
+    "popularity_score": 0.0,
+    "user_ratings": []
+  }
+}

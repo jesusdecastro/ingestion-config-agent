@@ -1,0 +1,123 @@
+{
+  "id": "finance_batch_processing_advanced_customer_master_scd2",
+  "name": "Customer Master Data SCD Type 2",
+  "description": "Advanced SCD Type 2 implementation for customer master data with full history tracking",
+  "category": {
+    "name": "Finance",
+    "industry": "finance",
+    "use_case": "batch_processing",
+    "complexity_level": "advanced",
+    "tags": ["finance", "scd2", "master-data", "history", "dimensional"]
+  },
+  "content": {
+    "metadata": {
+      "api_version": "1.0.0",
+      "kind": "DataContract",
+      "id": "fin-customer-master-scd2-001",
+      "version": "2.0.0",
+      "status": "active",
+      "description": "SCD Type 2 implementation for customer master data maintaining full historical changes",
+      "tags": ["finance", "scd2", "master-data", "dimensional-modeling"],
+      "owner": "data-warehouse-team",
+      "contact": "dw-team@company.com"
+    },
+    "scheduling": {
+      "scheduler": "airflow",
+      "schedule": {
+        "frequency": "daily",
+        "cron": "0 4 * * *",
+        "timezone": "UTC"
+      },
+      "timeout": 5400,
+      "dependencies": {
+        "in": ["crm_export", "kyc_updates"],
+        "out": ["dimensional_model", "reporting_layer"]
+      },
+      "execution_window": {
+        "start": "04:00",
+        "end": "06:00"
+      }
+    },
+    "technical_ingestion": {
+      "environment": {
+        "compute": "aws_glue",
+        "region": "eu-west-1",
+        "vpc": "vpc-prod-data",
+        "worker_type": "G.2X",
+        "number_of_workers": 10,
+        "max_retries": 3
+      },
+      "source": {
+        "type": "s3",
+        "bucket": "company-master-data",
+        "prefix": "crm/customer_master/",
+        "format": "parquet",
+        "compression": "snappy"
+      },
+      "target": {
+        "type": "redshift",
+        "cluster": "prod-dwh",
+        "database": "enterprise_dwh",
+        "schema": "dim",
+        "table": "dim_customer"
+      }
+    },
+    "functional_ingestion": {
+      "environment": {
+        "execution_date": "${EXECUTION_DATE}",
+        "business_date": "${BUSINESS_DATE}",
+        "effective_date": "${BUSINESS_DATE}",
+        "end_date": "9999-12-31"
+      },
+      "ingestion": {
+        "type": "scd2",
+        "mode": "incremental",
+        "accept_empty": false
+      },
+      "source": {
+        "file_pattern": "customer_master_${BUSINESS_DATE}.parquet",
+        "partition_columns": ["extract_date"],
+        "natural_key": ["customer_id"],
+        "tracked_columns": [
+          "customer_name",
+          "customer_segment",
+          "risk_rating",
+          "credit_limit",
+          "account_status",
+          "contact_email",
+          "contact_phone"
+        ],
+        "expected_records": "min:10000"
+      },
+      "target": {
+        "table_name": "dim_customer",
+        "write_mode": "merge",
+        "surrogate_key": "customer_key",
+        "natural_key": ["customer_id"],
+        "effective_date_column": "effective_date",
+        "end_date_column": "end_date",
+        "current_flag_column": "is_current",
+        "version_column": "version_number",
+        "hash_column": "row_hash",
+        "audit_columns": {
+          "created_date": "created_date",
+          "updated_date": "updated_date",
+          "created_by": "created_by",
+          "updated_by": "updated_by"
+        }
+      }
+    }
+  },
+  "version": "1.0.0",
+  "created_at": "2026-01-30T11:00:00Z",
+  "updated_at": null,
+  "created_by": "system",
+  "is_custom": false,
+  "base_template_id": null,
+  "usage_metrics": {
+    "usage_count": 0,
+    "last_used": null,
+    "popularity_score": 0.0,
+    "user_ratings": []
+  }
+}

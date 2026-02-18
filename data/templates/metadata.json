@@ -1,1 +1,258 @@
-{}
+{
+  "finance_batch_processing_advanced_customer_master_scd2": {
+    "id": "finance_batch_processing_advanced_customer_master_scd2",
+    "name": "Customer Master Data SCD Type 2",
+    "description": "Advanced SCD Type 2 implementation for customer master data with full history tracking",
+    "category": {
+      "name": "Finance",
+      "industry": "finance",
+      "use_case": "batch_processing",
+      "complexity_level": "advanced",
+      "tags": [
+        "finance",
+        "scd2",
+        "master-data",
+        "history",
+        "dimensional"
+      ]
+    },
+    "version": "1.0.0",
+    "created_by": "system",
+    "created_at": "2026-01-30T11:00:00Z",
+    "updated_at": null,
+    "is_custom": false,
+    "base_template_id": null,
+    "usage_metrics": {
+      "usage_count": 0,
+      "last_used": null,
+      "popularity_score": 0.0,
+      "user_ratings": []
+    },
+    "file_path": "data/templates/finance/batch_processing/advanced/customer_master_scd2.json",
+    "template_type": "ODCSTemplate"
+  },
+  "finance_batch_processing_beginner_daily_transactions": {
+    "id": "finance_batch_processing_beginner_daily_transactions",
+    "name": "Daily Transactions Snapshot",
+    "description": "Simple daily snapshot ingestion of financial transactions from S3 to Redshift",
+    "category": {
+      "name": "Finance",
+      "industry": "finance",
+      "use_case": "batch_processing",
+      "complexity_level": "beginner",
+      "tags": [
+        "finance",
+        "transactions",
+        "snapshot",
+        "s3",
+        "redshift"
+      ]
+    },
+    "version": "1.0.0",
+    "created_by": "system",
+    "created_at": "2026-01-30T10:00:00Z",
+    "updated_at": null,
+    "is_custom": false,
+    "base_template_id": null,
+    "usage_metrics": {
+      "usage_count": 0,
+      "last_used": null,
+      "popularity_score": 0.0,
+      "user_ratings": []
+    },
+    "file_path": "data/templates/finance/batch_processing/beginner/daily_transactions_snapshot.json",
+    "template_type": "ODCSTemplate"
+  },
+  "finance_batch_processing_intermediate_account_balances": {
+    "id": "finance_batch_processing_intermediate_account_balances",
+    "name": "Account Balances Accumulation",
+    "description": "Incremental accumulation of account balances with historical tracking",
+    "category": {
+      "name": "Finance",
+      "industry": "finance",
+      "use_case": "batch_processing",
+      "complexity_level": "intermediate",
+      "tags": [
+        "finance",
+        "accounts",
+        "accumulation",
+        "incremental",
+        "history"
+      ]
+    },
+    "version": "1.0.0",
+    "created_by": "system",
+    "created_at": "2026-01-30T10:15:00Z",
+    "updated_at": null,
+    "is_custom": false,
+    "base_template_id": null,
+    "usage_metrics": {
+      "usage_count": 0,
+      "last_used": null,
+      "popularity_score": 0.0,
+      "user_ratings": []
+    },
+    "file_path": "data/templates/finance/batch_processing/intermediate/account_balances_accumulation.json",
+    "template_type": "ODCSTemplate"
+  },
+  "healthcare_batch_processing_beginner_patient_records": {
+    "id": "healthcare_batch_processing_beginner_patient_records",
+    "name": "Patient Records Daily Snapshot",
+    "description": "HIPAA-compliant daily snapshot of patient records with anonymization",
+    "category": {
+      "name": "Healthcare",
+      "industry": "healthcare",
+      "use_case": "batch_processing",
+      "complexity_level": "beginner",
+      "tags": [
+        "healthcare",
+        "patients",
+        "hipaa",
+        "snapshot",
+        "anonymization"
+      ]
+    },
+    "version": "1.0.0",
+    "created_by": "system",
+    "created_at": "2026-01-30T10:30:00Z",
+    "updated_at": null,
+    "is_custom": false,
+    "base_template_id": null,
+    "usage_metrics": {
+      "usage_count": 0,
+      "last_used": null,
+      "popularity_score": 0.0,
+      "user_ratings": []
+    },
+    "file_path": "data/templates/healthcare/batch_processing/beginner/patient_records_snapshot.json",
+    "template_type": "ODCSTemplate"
+  },
+  "manufacturing_batch_processing_intermediate_iot_sensors": {
+    "id": "manufacturing_batch_processing_intermediate_iot_sensors",
+    "name": "IoT Sensor Data Accumulation",
+    "description": "Incremental accumulation of IoT sensor readings from manufacturing equipment",
+    "category": {
+      "name": "Manufacturing",
+      "industry": "manufacturing",
+      "use_case": "batch_processing",
+      "complexity_level": "intermediate",
+      "tags": [
+        "manufacturing",
+        "iot",
+        "sensors",
+        "accumulation",
+        "time-series"
+      ]
+    },
+    "version": "1.0.0",
+    "created_by": "system",
+    "created_at": "2026-01-30T11:45:00Z",
+    "updated_at": null,
+    "is_custom": false,
+    "base_template_id": null,
+    "usage_metrics": {
+      "usage_count": 0,
+      "last_used": null,
+      "popularity_score": 0.0,
+      "user_ratings": []
+    },
+    "file_path": "data/templates/manufacturing/batch_processing/intermediate/iot_sensors_accumulation.json",
+    "template_type": "ODCSTemplate"
+  },
+  "retail_batch_processing_intermediate_sales_consolidation": {
+    "id": "retail_batch_processing_intermediate_sales_consolidation",
+    "name": "Multi-Channel Sales Consolidation",
+    "description": "Consolidation of sales data from multiple channels (online, in-store, mobile) into unified view",
+    "category": {
+      "name": "Retail",
+      "industry": "retail",
+      "use_case": "batch_processing",
+      "complexity_level": "intermediate",
+      "tags": [
+        "retail",
+        "sales",
+        "consolidation",
+        "multi-channel",
+        "omnichannel"
+      ]
+    },
+    "version": "1.0.0",
+    "created_by": "system",
+    "created_at": "2026-01-30T11:15:00Z",
+    "updated_at": null,
+    "is_custom": false,
+    "base_template_id": null,
+    "usage_metrics": {
+      "usage_count": 0,
+      "last_used": null,
+      "popularity_score": 0.0,
+      "user_ratings": []
+    },
+    "file_path": "data/templates/retail/batch_processing/intermediate/sales_consolidation.json",
+    "template_type": "ODCSTemplate"
+  },
+  "retail_real_time_streaming_intermediate_customer_events": {
+    "id": "retail_real_time_streaming_intermediate_customer_events",
+    "name": "Customer Events Stream Accumulation",
+    "description": "Real-time accumulation of customer interaction events from Kinesis",
+    "category": {
+      "name": "Retail",
+      "industry": "retail",
+      "use_case": "real_time_streaming",
+      "complexity_level": "intermediate",
+      "tags": [
+        "retail",
+        "streaming",
+        "kinesis",
+        "accumulation",
+        "events"
+      ]
+    },
+    "version": "1.0.0",
+    "created_by": "system",
+    "created_at": "2026-01-30T10:45:00Z",
+    "updated_at": null,
+    "is_custom": false,
+    "base_template_id": null,
+    "usage_metrics": {
+      "usage_count": 0,
+      "last_used": null,
+      "popularity_score": 0.0,
+      "user_ratings": []
+    },
+    "file_path": "data/templates/retail/real_time_streaming/intermediate/customer_events_accumulation.json",
+    "template_type": "ODCSTemplate"
+  },
+  "technology_api_integration_beginner_api_logs": {
+    "id": "technology_api_integration_beginner_api_logs",
+    "name": "API Logs Daily Snapshot",
+    "description": "Simple daily snapshot of API access logs for monitoring and analytics",
+    "category": {
+      "name": "Technology",
+      "industry": "technology",
+      "use_case": "api_integration",
+      "complexity_level": "beginner",
+      "tags": [
+        "technology",
+        "api",
+        "logs",
+        "monitoring",
+        "snapshot"
+      ]
+    },
+    "version": "1.0.0",
+    "created_by": "system",
+    "created_at": "2026-01-30T11:30:00Z",
+    "updated_at": null,
+    "is_custom": false,
+    "base_template_id": null,
+    "usage_metrics": {
+      "usage_count": 0,
+      "last_used": null,
+      "popularity_score": 0.0,
+      "user_ratings": []
+    },
+    "file_path": "data/templates/technology/api_integration/beginner/api_logs_snapshot.json",
+    "template_type": "ODCSTemplate"
+  }
+}

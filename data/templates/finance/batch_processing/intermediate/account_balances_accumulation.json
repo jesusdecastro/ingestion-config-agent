@@ -1,0 +1,102 @@
+{
+  "id": "finance_batch_processing_intermediate_account_balances",
+  "name": "Account Balances Accumulation",
+  "description": "Incremental accumulation of account balances with historical tracking",
+  "category": {
+    "name": "Finance",
+    "industry": "finance",
+    "use_case": "batch_processing",
+    "complexity_level": "intermediate",
+    "tags": ["finance", "accounts", "accumulation", "incremental", "history"]
+  },
+  "content": {
+    "metadata": {
+      "api_version": "1.0.0",
+      "kind": "DataContract",
+      "id": "fin-account-balances-002",
+      "version": "1.2.0",
+      "status": "active",
+      "description": "Incremental accumulation of account balances maintaining historical records",
+      "tags": ["finance", "accounts", "balances", "accumulation"],
+      "owner": "finance-data-team",
+      "contact": "finance-data@company.com"
+    },
+    "scheduling": {
+      "scheduler": "airflow",
+      "schedule": {
+        "frequency": "hourly",
+        "cron": "0 * * * *",
+        "timezone": "UTC"
+      },
+      "timeout": 1800,
+      "dependencies": {
+        "in": ["transaction_processing"],
+        "out": ["balance_reporting", "risk_analysis"]
+      },
+      "execution_window": {
+        "start": "00:00",
+        "end": "23:59"
+      }
+    },
+    "technical_ingestion": {
+      "environment": {
+        "compute": "aws_glue",
+        "region": "eu-west-1",
+        "vpc": "vpc-prod-data",
+        "worker_type": "G.1X",
+        "number_of_workers": 5
+      },
+      "source": {
+        "type": "s3",
+        "bucket": "company-processed-data",
+        "prefix": "finance/account_updates/",
+        "format": "parquet",
+        "compression": "snappy"
+      },
+      "target": {
+        "type": "redshift",
+        "cluster": "prod-analytics",
+        "database": "finance_db",
+        "schema": "curated",
+        "table": "account_balances_history"
+      }
+    },
+    "functional_ingestion": {
+      "environment": {
+        "execution_date": "${EXECUTION_DATE}",
+        "processing_timestamp": "${PROCESSING_TIMESTAMP}",
+        "lookback_hours": "1"
+      },
+      "ingestion": {
+        "type": "accumulation",
+        "mode": "incremental",
+        "accept_empty": true
+      },
+      "source": {
+        "file_pattern": "account_updates_${EXECUTION_DATE}_*.parquet",
+        "partition_columns": ["processing_date", "processing_hour"],
+        "watermark_column": "update_timestamp",
+        "expected_records": "min:0"
+      },
+      "target": {
+        "table_name": "account_balances_history",
+        "write_mode": "append",
+        "partition_by": ["processing_date"],
+        "primary_key": ["account_id", "processing_timestamp"],
+        "deduplication_key": ["account_id", "update_timestamp"]
+      }
+    }
+  },
+  "version": "1.0.0",
+  "created_at": "2026-01-30T10:15:00Z",
+  "updated_at": null,
+  "created_by": "system",
+  "is_custom": false,
+  "base_template_id": null,
+  "usage_metrics": {
+    "usage_count": 0,
+    "last_used": null,
+    "popularity_score": 0.0,
+    "user_ratings": []
+  }
+}

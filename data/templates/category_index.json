@@ -1,1 +1,416 @@
-{}
+{
+  "by_industry": {
+    "finance": [
+      {
+        "id": "finance_batch_processing_advanced_customer_master_scd2",
+        "name": "Customer Master Data SCD Type 2",
+        "popularity_score": 0.0
+      },
+      {
+        "id": "finance_batch_processing_beginner_daily_transactions",
+        "name": "Daily Transactions Snapshot",
+        "popularity_score": 0.0
+      },
+      {
+        "id": "finance_batch_processing_intermediate_account_balances",
+        "name": "Account Balances Accumulation",
+        "popularity_score": 0.0
+      }
+    ],
+    "healthcare": [
+      {
+        "id": "healthcare_batch_processing_beginner_patient_records",
+        "name": "Patient Records Daily Snapshot",
+        "popularity_score": 0.0
+      }
+    ],
+    "manufacturing": [
+      {
+        "id": "manufacturing_batch_processing_intermediate_iot_sensors",
+        "name": "IoT Sensor Data Accumulation",
+        "popularity_score": 0.0
+      }
+    ],
+    "retail": [
+      {
+        "id": "retail_batch_processing_intermediate_sales_consolidation",
+        "name": "Multi-Channel Sales Consolidation",
+        "popularity_score": 0.0
+      },
+      {
+        "id": "retail_real_time_streaming_intermediate_customer_events",
+        "name": "Customer Events Stream Accumulation",
+        "popularity_score": 0.0
+      }
+    ],
+    "technology": [
+      {
+        "id": "technology_api_integration_beginner_api_logs",
+        "name": "API Logs Daily Snapshot",
+        "popularity_score": 0.0
+      }
+    ]
+  },
+  "by_use_case": {
+    "batch_processing": [
+      {
+        "id": "finance_batch_processing_advanced_customer_master_scd2",
+        "name": "Customer Master Data SCD Type 2",
+        "popularity_score": 0.0
+      },
+      {
+        "id": "finance_batch_processing_beginner_daily_transactions",
+        "name": "Daily Transactions Snapshot",
+        "popularity_score": 0.0
+      },
+      {
+        "id": "finance_batch_processing_intermediate_account_balances",
+        "name": "Account Balances Accumulation",
+        "popularity_score": 0.0
+      },
+      {
+        "id": "healthcare_batch_processing_beginner_patient_records",
+        "name": "Patient Records Daily Snapshot",
+        "popularity_score": 0.0
+      },
+      {
+        "id": "manufacturing_batch_processing_intermediate_iot_sensors",
+        "name": "IoT Sensor Data Accumulation",
+        "popularity_score": 0.0
+      },
+      {
+        "id": "retail_batch_processing_intermediate_sales_consolidation",
+        "name": "Multi-Channel Sales Consolidation",
+        "popularity_score": 0.0
+      }
+    ],
+    "real_time_streaming": [
+      {
+        "id": "retail_real_time_streaming_intermediate_customer_events",
+        "name": "Customer Events Stream Accumulation",
+        "popularity_score": 0.0
+      }
+    ],
+    "api_integration": [
+      {
+        "id": "technology_api_integration_beginner_api_logs",
+        "name": "API Logs Daily Snapshot",
+        "popularity_score": 0.0
+      }
+    ]
+  },
+  "by_complexity": {
+    "advanced": [
+      {
+        "id": "finance_batch_processing_advanced_customer_master_scd2",
+        "name": "Customer Master Data SCD Type 2",
+        "popularity_score": 0.0
+      }
+    ],
+    "beginner": [
+      {
+        "id": "finance_batch_processing_beginner_daily_transactions",
+        "name": "Daily Transactions Snapshot",
+        "popularity_score": 0.0
+      },
+      {
+        "id": "healthcare_batch_processing_beginner_patient_records",
+        "name": "Patient Records Daily Snapshot",
+        "popularity_score": 0.0
+      },
+      {
+        "id": "technology_api_integration_beginner_api_logs",
+        "name": "API Logs Daily Snapshot",
+        "popularity_score": 0.0
+      }
+    ],
+    "intermediate": [
+      {
+        "id": "finance_batch_processing_intermediate_account_balances",
+        "name": "Account Balances Accumulation",
+        "popularity_score": 0.0
+      },
+      {
+        "id": "manufacturing_batch_processing_intermediate_iot_sensors",
+        "name": "IoT Sensor Data Accumulation",
+        "popularity_score": 0.0
+      },
+      {
+        "id": "retail_batch_processing_intermediate_sales_consolidation",
+        "name": "Multi-Channel Sales Consolidation",
+        "popularity_score": 0.0
+      },
+      {
+        "id": "retail_real_time_streaming_intermediate_customer_events",
+        "name": "Customer Events Stream Accumulation",
+        "popularity_score": 0.0
+      }
+    ]
+  },
+  "by_tags": {
+    "finance": [
+      {
+        "id": "finance_batch_processing_advanced_customer_master_scd2",
+        "name": "Customer Master Data SCD Type 2",
+        "popularity_score": 0.0
+      },
+      {
+        "id": "finance_batch_processing_beginner_daily_transactions",
+        "name": "Daily Transactions Snapshot",
+        "popularity_score": 0.0
+      },
+      {
+        "id": "finance_batch_processing_intermediate_account_balances",
+        "name": "Account Balances Accumulation",
+        "popularity_score": 0.0
+      }
+    ],
+    "scd2": [
+      {
+        "id": "finance_batch_processing_advanced_customer_master_scd2",
+        "name": "Customer Master Data SCD Type 2",
+        "popularity_score": 0.0
+      }
+    ],
+    "master-data": [
+      {
+        "id": "finance_batch_processing_advanced_customer_master_scd2",
+        "name": "Customer Master Data SCD Type 2",
+        "popularity_score": 0.0
+      }
+    ],
+    "history": [
+      {
+        "id": "finance_batch_processing_advanced_customer_master_scd2",
+        "name": "Customer Master Data SCD Type 2",
+        "popularity_score": 0.0
+      },
+      {
+        "id": "finance_batch_processing_intermediate_account_balances",
+        "name": "Account Balances Accumulation",
+        "popularity_score": 0.0
+      }
+    ],
+    "dimensional": [
+      {
+        "id": "finance_batch_processing_advanced_customer_master_scd2",
+        "name": "Customer Master Data SCD Type 2",
+        "popularity_score": 0.0
+      }
+    ],
+    "transactions": [
+      {
+        "id": "finance_batch_processing_beginner_daily_transactions",
+        "name": "Daily Transactions Snapshot",
+        "popularity_score": 0.0
+      }
+    ],
+    "snapshot": [
+      {
+        "id": "finance_batch_processing_beginner_daily_transactions",
+        "name": "Daily Transactions Snapshot",
+        "popularity_score": 0.0
+      },
+      {
+        "id": "healthcare_batch_processing_beginner_patient_records",
+        "name": "Patient Records Daily Snapshot",
+        "popularity_score": 0.0
+      },
+      {
+        "id": "technology_api_integration_beginner_api_logs",
+        "name": "API Logs Daily Snapshot",
+        "popularity_score": 0.0
+      }
+    ],
+    "s3": [
+      {
+        "id": "finance_batch_processing_beginner_daily_transactions",
+        "name": "Daily Transactions Snapshot",
+        "popularity_score": 0.0
+      }
+    ],
+    "redshift": [
+      {
+        "id": "finance_batch_processing_beginner_daily_transactions",
+        "name": "Daily Transactions Snapshot",
+        "popularity_score": 0.0
+      }
+    ],
+    "accounts": [
+      {
+        "id": "finance_batch_processing_intermediate_account_balances",
+        "name": "Account Balances Accumulation",
+        "popularity_score": 0.0
+      }
+    ],
+    "accumulation": [
+      {
+        "id": "finance_batch_processing_intermediate_account_balances",
+        "name": "Account Balances Accumulation",
+        "popularity_score": 0.0
+      },
+      {
+        "id": "manufacturing_batch_processing_intermediate_iot_sensors",
+        "name": "IoT Sensor Data Accumulation",
+        "popularity_score": 0.0
+      },
+      {
+        "id": "retail_real_time_streaming_intermediate_customer_events",
+        "name": "Customer Events Stream Accumulation",
+        "popularity_score": 0.0
+      }
+    ],
+    "incremental": [
+      {
+        "id": "finance_batch_processing_intermediate_account_balances",
+        "name": "Account Balances Accumulation",
+        "popularity_score": 0.0
+      }
+    ],
+    "healthcare": [
+      {
+        "id": "healthcare_batch_processing_beginner_patient_records",
+        "name": "Patient Records Daily Snapshot",
+        "popularity_score": 0.0
+      }
+    ],
+    "patients": [
+      {
+        "id": "healthcare_batch_processing_beginner_patient_records",
+        "name": "Patient Records Daily Snapshot",
+        "popularity_score": 0.0
+      }
+    ],
+    "hipaa": [
+      {
+        "id": "healthcare_batch_processing_beginner_patient_records",
+        "name": "Patient Records Daily Snapshot",
+        "popularity_score": 0.0
+      }
+    ],
+    "anonymization": [
+      {
+        "id": "healthcare_batch_processing_beginner_patient_records",
+        "name": "Patient Records Daily Snapshot",
+        "popularity_score": 0.0
+      }
+    ],
+    "manufacturing": [
+      {
+        "id": "manufacturing_batch_processing_intermediate_iot_sensors",
+        "name": "IoT Sensor Data Accumulation",
+        "popularity_score": 0.0
+      }
+    ],
+    "iot": [
+      {
+        "id": "manufacturing_batch_processing_intermediate_iot_sensors",
+        "name": "IoT Sensor Data Accumulation",
+        "popularity_score": 0.0
+      }
+    ],
+    "sensors": [
+      {
+        "id": "manufacturing_batch_processing_intermediate_iot_sensors",
+        "name": "IoT Sensor Data Accumulation",
+        "popularity_score": 0.0
+      }
+    ],
+    "time-series": [
+      {
+        "id": "manufacturing_batch_processing_intermediate_iot_sensors",
+        "name": "IoT Sensor Data Accumulation",
+        "popularity_score": 0.0
+      }
+    ],
+    "retail": [
+      {
+        "id": "retail_batch_processing_intermediate_sales_consolidation",
+        "name": "Multi-Channel Sales Consolidation",
+        "popularity_score": 0.0
+      },
+      {
+        "id": "retail_real_time_streaming_intermediate_customer_events",
+        "name": "Customer Events Stream Accumulation",
+        "popularity_score": 0.0
+      }
+    ],
+    "sales": [
+      {
+        "id": "retail_batch_processing_intermediate_sales_consolidation",
+        "name": "Multi-Channel Sales Consolidation",
+        "popularity_score": 0.0
+      }
+    ],
+    "consolidation": [
+      {
+        "id": "retail_batch_processing_intermediate_sales_consolidation",
+        "name": "Multi-Channel Sales Consolidation",
+        "popularity_score": 0.0
+      }
+    ],
+    "multi-channel": [
+      {
+        "id": "retail_batch_processing_intermediate_sales_consolidation",
+        "name": "Multi-Channel Sales Consolidation",
+        "popularity_score": 0.0
+      }
+    ],
+    "omnichannel": [
+      {
+        "id": "retail_batch_processing_intermediate_sales_consolidation",
+        "name": "Multi-Channel Sales Consolidation",
+        "popularity_score": 0.0
+      }
+    ],
+    "streaming": [
+      {
+        "id": "retail_real_time_streaming_intermediate_customer_events",
+        "name": "Customer Events Stream Accumulation",
+        "popularity_score": 0.0
+      }
+    ],
+    "kinesis": [
+      {
+        "id": "retail_real_time_streaming_intermediate_customer_events",
+        "name": "Customer Events Stream Accumulation",
+        "popularity_score": 0.0
+      }
+    ],
+    "events": [
+      {
+        "id": "retail_real_time_streaming_intermediate_customer_events",
+        "name": "Customer Events Stream Accumulation",
+        "popularity_score": 0.0
+      }
+    ],
+    "technology": [
+      {
+        "id": "technology_api_integration_beginner_api_logs",
+        "name": "API Logs Daily Snapshot",
+        "popularity_score": 0.0
+      }
+    ],
+    "api": [
+      {
+        "id": "technology_api_integration_beginner_api_logs",
+        "name": "API Logs Daily Snapshot",
+        "popularity_score": 0.0
+      }
+    ],
+    "logs": [
+      {
+        "id": "technology_api_integration_beginner_api_logs",
+        "name": "API Logs Daily Snapshot",
+        "popularity_score": 0.0
+      }
+    ],
+    "monitoring": [
+      {
+        "id": "technology_api_integration_beginner_api_logs",
+        "name": "API Logs Daily Snapshot",
+        "popularity_score": 0.0
+      }
+    ]
+  }
+}

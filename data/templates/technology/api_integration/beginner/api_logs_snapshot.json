@@ -1,0 +1,93 @@
+{
+  "id": "technology_api_integration_beginner_api_logs",
+  "name": "API Logs Daily Snapshot",
+  "description": "Simple daily snapshot of API access logs for monitoring and analytics",
+  "category": {
+    "name": "Technology",
+    "industry": "technology",
+    "use_case": "api_integration",
+    "complexity_level": "beginner",
+    "tags": ["technology", "api", "logs", "monitoring", "snapshot"]
+  },
+  "content": {
+    "metadata": {
+      "api_version": "1.0.0",
+      "kind": "DataContract",
+      "id": "tech-api-logs-001",
+      "version": "1.0.0",
+      "status": "active",
+      "description": "Daily snapshot of API access logs for usage analytics and monitoring",
+      "tags": ["technology", "api", "logs", "monitoring"],
+      "owner": "platform-team",
+      "contact": "platform@company.com"
+    },
+    "scheduling": {
+      "scheduler": "airflow",
+      "schedule": {
+        "frequency": "daily",
+        "cron": "0 1 * * *",
+        "timezone": "UTC"
+      },
+      "timeout": 1800,
+      "dependencies": {
+        "in": ["cloudwatch_export"],
+        "out": ["api_analytics_dashboard"]
+      }
+    },
+    "technical_ingestion": {
+      "environment": {
+        "compute": "aws_glue",
+        "region": "us-east-1",
+        "vpc": "vpc-prod-platform"
+      },
+      "source": {
+        "type": "s3",
+        "bucket": "company-logs",
+        "prefix": "api/access_logs/",
+        "format": "json",
+        "compression": "gzip"
+      },
+      "target": {
+        "type": "redshift",
+        "cluster": "prod-analytics",
+        "database": "platform_db",
+        "schema": "logs",
+        "table": "api_access_logs"
+      }
+    },
+    "functional_ingestion": {
+      "environment": {
+        "execution_date": "${EXECUTION_DATE}",
+        "business_date": "${BUSINESS_DATE}"
+      },
+      "ingestion": {
+        "type": "snapshot",
+        "mode": "full",
+        "accept_empty": false
+      },
+      "source": {
+        "file_pattern": "api_logs_${BUSINESS_DATE}*.json.gz",
+        "partition_columns": ["log_date"],
+        "expected_records": "min:10000"
+      },
+      "target": {
+        "table_name": "api_access_logs",
+        "write_mode": "overwrite",
+        "partition_by": ["log_date"],
+        "primary_key": ["request_id"]
+      }
+    }
+  },
+  "version": "1.0.0",
+  "created_at": "2026-01-30T11:30:00Z",
+  "updated_at": null,
+  "created_by": "system",
+  "is_custom": false,
+  "base_template_id": null,
+  "usage_metrics": {
+    "usage_count": 0,
+    "last_used": null,
+    "popularity_score": 0.0,
+    "user_ratings": []
+  }
+}

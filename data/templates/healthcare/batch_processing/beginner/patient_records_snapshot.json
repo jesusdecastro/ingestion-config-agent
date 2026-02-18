@@ -1,0 +1,116 @@
+{
+  "id": "healthcare_batch_processing_beginner_patient_records",
+  "name": "Patient Records Daily Snapshot",
+  "description": "HIPAA-compliant daily snapshot of patient records with anonymization",
+  "category": {
+    "name": "Healthcare",
+    "industry": "healthcare",
+    "use_case": "batch_processing",
+    "complexity_level": "beginner",
+    "tags": ["healthcare", "patients", "hipaa", "snapshot", "anonymization"]
+  },
+  "content": {
+    "metadata": {
+      "api_version": "1.0.0",
+      "kind": "DataContract",
+      "id": "hc-patient-records-001",
+      "version": "1.0.0",
+      "status": "active",
+      "description": "Daily snapshot of patient records for analytics with PII protection",
+      "tags": ["healthcare", "patients", "hipaa", "pii"],
+      "owner": "healthcare-data-team",
+      "contact": "healthcare-data@hospital.com"
+    },
+    "scheduling": {
+      "scheduler": "airflow",
+      "schedule": {
+        "frequency": "daily",
+        "cron": "0 3 * * *",
+        "timezone": "UTC"
+      },
+      "timeout": 7200,
+      "dependencies": {
+        "in": ["ehr_export"],
+        "out": ["analytics_reporting"]
+      }
+    },
+    "technical_ingestion": {
+      "environment": {
+        "compute": "aws_glue",
+        "region": "us-east-1",
+        "vpc": "vpc-hipaa-compliant",
+        "encryption": "AES-256"
+      },
+      "source": {
+        "type": "s3",
+        "bucket": "hospital-secure-data",
+        "prefix": "ehr/patient_records/",
+        "format": "parquet",
+        "compression": "snappy",
+        "encryption": "SSE-KMS"
+      },
+      "target": {
+        "type": "redshift",
+        "cluster": "hipaa-analytics",
+        "database": "healthcare_db",
+        "schema": "anonymized",
+        "table": "patient_records"
+      }
+    },
+    "functional_ingestion": {
+      "environment": {
+        "execution_date": "${EXECUTION_DATE}",
+        "business_date": "${BUSINESS_DATE}",
+        "compliance_mode": "hipaa"
+      },
+      "ingestion": {
+        "type": "snapshot",
+        "mode": "full",
+        "accept_empty": false
+      },
+      "source": {
+        "file_pattern": "patient_records_${BUSINESS_DATE}.parquet",
+        "partition_columns": ["extract_date"],
+        "expected_records": "min:100"
+      },
+      "target": {
+        "table_name": "patient_records",
+        "write_mode": "overwrite",
+        "partition_by": ["extract_date"],
+        "primary_key": ["patient_id_hash"]
+      },
+      "anonymization": {
+        "enabled": true,
+        "fields": {
+          "patient_name": {
+            "method": "hash",
+            "algorithm": "sha256"
+          },
+          "ssn": {
+            "method": "mask",
+            "pattern": "XXX-XX-####"
+          },
+          "date_of_birth": {
+            "method": "generalize",
+            "precision": "year"
+          },
+          "address": {
+            "method": "suppress"
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0.0",
+  "created_at": "2026-01-30T10:30:00Z",
+  "updated_at": null,
+  "created_by": "system",
+  "is_custom": false,
+  "base_template_id": null,
+  "usage_metrics": {
+    "usage_count": 0,
+    "last_used": null,
+    "popularity_score": 0.0,
+    "user_ratings": []
+  }
+}

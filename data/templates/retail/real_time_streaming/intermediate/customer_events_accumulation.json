@@ -1,0 +1,103 @@
+{
+  "id": "retail_real_time_streaming_intermediate_customer_events",
+  "name": "Customer Events Stream Accumulation",
+  "description": "Real-time accumulation of customer interaction events from Kinesis",
+  "category": {
+    "name": "Retail",
+    "industry": "retail",
+    "use_case": "real_time_streaming",
+    "complexity_level": "intermediate",
+    "tags": ["retail", "streaming", "kinesis", "accumulation", "events"]
+  },
+  "content": {
+    "metadata": {
+      "api_version": "1.0.0",
+      "kind": "DataContract",
+      "id": "ret-customer-events-001",
+      "version": "1.1.0",
+      "status": "active",
+      "description": "Real-time ingestion of customer interaction events for personalization",
+      "tags": ["retail", "streaming", "events", "real-time"],
+      "owner": "retail-analytics-team",
+      "contact": "retail-analytics@company.com"
+    },
+    "scheduling": {
+      "scheduler": "kinesis_data_analytics",
+      "schedule": {
+        "frequency": "continuous",
+        "checkpoint_interval": "60s"
+      },
+      "timeout": null,
+      "dependencies": {
+        "in": ["web_events_stream", "mobile_events_stream"],
+        "out": ["personalization_engine", "analytics_dashboard"]
+      }
+    },
+    "technical_ingestion": {
+      "environment": {
+        "compute": "kinesis_data_analytics",
+        "region": "us-east-1",
+        "vpc": "vpc-prod-streaming",
+        "parallelism": 4
+      },
+      "source": {
+        "type": "kinesis",
+        "stream_name": "customer-events-stream",
+        "region": "us-east-1",
+        "format": "json",
+        "starting_position": "LATEST"
+      },
+      "target": {
+        "type": "s3",
+        "bucket": "company-streaming-data",
+        "prefix": "retail/customer_events/",
+        "format": "parquet",
+        "compression": "snappy"
+      }
+    },
+    "functional_ingestion": {
+      "environment": {
+        "processing_time": "${PROCESSING_TIME}",
+        "window_duration": "5m",
+        "watermark_delay": "30s"
+      },
+      "ingestion": {
+        "type": "accumulation",
+        "mode": "incremental",
+        "accept_empty": true
+      },
+      "source": {
+        "schema": {
+          "event_id": "string",
+          "customer_id": "string",
+          "event_type": "string",
+          "event_timestamp": "timestamp",
+          "page_url": "string",
+          "product_id": "string",
+          "session_id": "string"
+        },
+        "watermark_column": "event_timestamp",
+        "deduplication_window": "1h"
+      },
+      "target": {
+        "table_name": "customer_events",
+        "write_mode": "append",
+        "partition_by": ["event_date", "event_hour"],
+        "primary_key": ["event_id"],
+        "output_mode": "append"
+      }
+    }
+  },
+  "version": "1.0.0",
+  "created_at": "2026-01-30T10:45:00Z",
+  "updated_at": null,
+  "created_by": "system",
+  "is_custom": false,
+  "base_template_id": null,
+  "usage_metrics": {
+    "usage_count": 0,
+    "last_used": null,
+    "popularity_score": 0.0,
+    "user_ratings": []
+  }
+}
