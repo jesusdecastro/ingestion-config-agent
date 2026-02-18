@@ -18,6 +18,7 @@ from pydantic import BaseModel, ValidationError
 sys.path.insert(0, str(Path(__file__).parent.parent.parent))
 
 from backend.agent.factory import create_odcs_agent
+from backend.agent.response_templates import ResponseTemplates
 from backend.config import AppConfig
 from backend.models.odcs_models import DataContract
 from backend.rag.knowledge_base import KnowledgeBase
@@ -202,6 +203,10 @@ async def chat_endpoint(request: ChatRequest):
         
         logger.info(f"Agent decision: {decision.action_type} - {decision.reasoning}")
         
+        # Detect user language
+        user_language = ResponseTemplates.detect_language(request.message)
+        logger.info(f"Detected language: {user_language}")
+        
         if decision.action_type == "generate_contract":
             # Use structured output for contract generation (NO TOOLS, NO LOOPS)
             logger.info("Generating contract with structured_output")
@@ -219,19 +224,21 @@ async def chat_endpoint(request: ChatRequest):
                     originalContent=request.context or ""
                 )
                 
-                # Generate response message
+                # Generate response message in user's language
                 if proposal_result.validation_passed:
-                    response_msg = (
-                        f"✅ I've generated a valid ODCS contract. {proposal_result.reason}\n\n"
-                        "Review the proposed changes below and click Accept to apply them."
+                    response_msg = ResponseTemplates.get_template(
+                        user_language,
+                        "contract_valid",
+                        reason=proposal_result.reason
                     )
                 else:
                     # Contract is generated but may have strict validation notes
                     # This is often due to overly strict Pydantic validators
                     # The contract is still usable and can be refined in the IDE
-                    response_msg = (
-                        f"✅ I've generated an ODCS contract. {proposal_result.reason}\n\n"
-                        "The contract is ready to use. You can review and refine it in the IDE if needed."
+                    response_msg = ResponseTemplates.get_template(
+                        user_language,
+                        "contract_generated",
+                        reason=proposal_result.reason
                     )
                 
                 logger.info(f"✅ Proposal created successfully: {len(proposal.newContent)} chars")
