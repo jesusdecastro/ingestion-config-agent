@@ -1,5 +1,16 @@
 import { create } from 'zustand';
 
+export interface SourceDocument {
+  id: string;
+  title: string;
+  type: string;
+  category: string;
+  file_path: string;
+  content: string;
+  tags: string[];
+  quality_score: number;
+}
+
 export interface ProposalData {
   newContent: string;
   originalContent: string;
@@ -13,6 +24,7 @@ export interface ChatMessage {
   timestamp: number;
   proposal?: ProposalData;
   thoughtProcess?: string;
+  sourceDocuments?: SourceDocument[];
 }
 
 interface ChatState {
@@ -21,12 +33,14 @@ interface ChatState {
   currentStreamContent: string;
   currentThoughtProcess: string;
   isThinking: boolean;
+  currentSourceDocuments: SourceDocument[];
 
   addMessage: (message: Omit<ChatMessage, 'id' | 'timestamp'>) => void;
   setStreaming: (streaming: boolean) => void;
   setThinking: (thinking: boolean) => void;
   appendStreamContent: (content: string) => void;
   appendThoughtProcess: (thought: string) => void;
+  setSourceDocuments: (documents: SourceDocument[]) => void;
   finalizeStream: (proposal?: ProposalData) => void;
   clearMessages: () => void;
 }
@@ -37,6 +51,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
   currentStreamContent: '',
   currentThoughtProcess: '',
   isThinking: false,
+  currentSourceDocuments: [],
 
   addMessage: (message) => {
     const newMessage: ChatMessage = {
@@ -63,19 +78,31 @@ export const useChatStore = create<ChatState>((set, get) => ({
     }));
   },
 
+  setSourceDocuments: (documents) => {
+    set({ currentSourceDocuments: documents });
+  },
+
   finalizeStream: (proposal) => {
-    const { currentStreamContent, currentThoughtProcess } = get();
+    const { currentStreamContent, currentThoughtProcess, currentSourceDocuments } = get();
     if (currentStreamContent) {
-      get().addMessage({
-        role: 'assistant',
+      const message = {
+        role: 'assistant' as const,
         content: currentStreamContent,
-        proposal,
         thoughtProcess: currentThoughtProcess || undefined,
-      });
+        sourceDocuments: currentSourceDocuments.length > 0 ? currentSourceDocuments : undefined,
+      };
+      
+      // Only add proposal if it exists
+      if (proposal) {
+        Object.assign(message, { proposal });
+      }
+      
+      get().addMessage(message);
     }
     set({
       currentStreamContent: '',
       currentThoughtProcess: '',
+      currentSourceDocuments: [],
       isStreaming: false,
       isThinking: false,
     });
@@ -86,6 +113,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
       messages: [],
       currentStreamContent: '',
       currentThoughtProcess: '',
+      currentSourceDocuments: [],
       isThinking: false,
     }),
 }));

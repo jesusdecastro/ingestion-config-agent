@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef } from 'react';
-import { useChatStore } from '../stores/chat';
+import { useChatStore, type SourceDocument } from '../stores/chat';
 import { useEditorStore } from '../stores/editor';
 
 interface AgentMessage {
-  type: 'thinking' | 'thought' | 'stream' | 'proposal' | 'complete' | 'error';
+  type: 'thinking' | 'thought' | 'stream' | 'proposal' | 'complete' | 'error' | 'sources';
   content?: string;
   thought?: string;
   proposal?: {
@@ -12,11 +12,13 @@ interface AgentMessage {
     originalContent: string;
   };
   error?: string;
+  sources?: SourceDocument[];
 }
 
 export function useAgentWebSocket() {
   const wsRef = useRef<WebSocket | null>(null);
   const reconnectTimeoutRef = useRef<NodeJS.Timeout>();
+  const currentProposalRef = useRef<AgentMessage['proposal'] | null>(null);
 
   const {
     appendStreamContent,
@@ -25,6 +27,7 @@ export function useAgentWebSocket() {
     setStreaming,
     setThinking,
     addMessage,
+    setSourceDocuments,
   } = useChatStore();
   const { setPendingApproval, content } = useEditorStore();
 
@@ -63,8 +66,19 @@ export function useAgentWebSocket() {
             }
             break;
 
+          case 'sources':
+            // Receive source documents from RAG
+            if (message.sources) {
+              setSourceDocuments(message.sources);
+            }
+            break;
+
           case 'proposal':
             if (message.proposal) {
+              // Store proposal for when stream completes
+              currentProposalRef.current = message.proposal;
+              
+              // Also set in editor for immediate display
               setPendingApproval({
                 ...message.proposal,
                 timestamp: Date.now(),
@@ -73,7 +87,9 @@ export function useAgentWebSocket() {
             break;
 
           case 'complete':
-            finalizeStream();
+            // Pass proposal to finalizeStream so it's included in the chat message
+            finalizeStream(currentProposalRef.current || undefined);
+            currentProposalRef.current = null;
             break;
 
           case 'error':
@@ -114,6 +130,7 @@ export function useAgentWebSocket() {
     setThinking,
     addMessage,
     setPendingApproval,
+    setSourceDocuments,
   ]);
 
   const sendMessage = useCallback(
