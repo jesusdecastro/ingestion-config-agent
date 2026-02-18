@@ -13,7 +13,7 @@ export function AWSReconnectBanner({ onReconnectSuccess }: AWSReconnectBannerPro
 
   const checkAWSStatus = async () => {
     try {
-      const response = await fetch('http://localhost:8000/aws/status');
+      const response = await fetch('http://localhost:8000/api/aws/status');
       const data = await response.json();
 
       if (!data.valid) {
@@ -48,7 +48,7 @@ export function AWSReconnectBanner({ onReconnectSuccess }: AWSReconnectBannerPro
       // Show instruction to user
       setError('Opening AWS SSO login in your browser. Please complete authentication...');
 
-      const response = await fetch('http://localhost:8000/aws/reconnect', {
+      const response = await fetch('http://localhost:8000/api/aws/reconnect', {
         method: 'POST',
       });
 

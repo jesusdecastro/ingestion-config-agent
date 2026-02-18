@@ -2,22 +2,14 @@ import { useEffect, useRef, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { useAgentWebSocket } from '../hooks/useAgentWebSocket';
-import { useChatStore } from '../stores/chat';
-import { useEditorStore } from '../stores/editor';
-import { ProposalPanel } from './ProposalPanel';
-
-interface Proposal {
-  id: string;
-  newContent: string;
-  originalContent: string;
-  reason: string;
-  timestamp: Date;
-}
+import { useChatStore, type SourceDocument } from '../stores/chat';
+import { DocumentViewer } from './DocumentViewer';
 
 export function ChatPanel() {
   const [input, setInput] = useState('');
-  const [currentProposal, setCurrentProposal] = useState<Proposal | null>(null);
   const [expandedThoughts, setExpandedThoughts] = useState<Set<string>>(new Set());
+  const [expandedSources, setExpandedSources] = useState<Set<string>>(new Set());
+  const [viewingDocument, setViewingDocument] = useState<SourceDocument | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
@@ -30,7 +22,6 @@ export function ChatPanel() {
     addMessage,
   } = useChatStore();
   const { sendMessage, isConnected } = useAgentWebSocket();
-  const { setContent } = useEditorStore();
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -64,38 +55,25 @@ export function ChatPanel() {
     }
   };
 
-  const handleAcceptProposal = async (proposal: Proposal) => {
-    setContent(proposal.newContent);
-    setCurrentProposal(null);
-
-    addMessage({
-      role: 'assistant',
-      content: '✅ Changes applied successfully',
-    });
-  };
-
-  const handleRejectProposal = async () => {
-    setCurrentProposal(null);
-
-    addMessage({
-      role: 'assistant',
-      content: '❌ Changes rejected',
-    });
-  };
-
-  // Listen for proposals from agent responses
-  useEffect(() => {
-    const lastMessage = messages[messages.length - 1];
-    if (lastMessage?.role === 'assistant' && lastMessage.proposal) {
-      setCurrentProposal({
-        id: lastMessage.id,
-        newContent: lastMessage.proposal.newContent,
-        originalContent: lastMessage.proposal.originalContent,
-        reason: lastMessage.proposal.reason,
-        timestamp: new Date(lastMessage.timestamp),
-      });
+  const toggleThought = (messageId: string) => {
+    const newExpanded = new Set(expandedThoughts);
+    if (newExpanded.has(messageId)) {
+      newExpanded.delete(messageId);
+    } else {
+      newExpanded.add(messageId);
     }
-  }, [messages]);
+    setExpandedThoughts(newExpanded);
+  };
+
+  const toggleSource = (messageId: string) => {
+    const newExpanded = new Set(expandedSources);
+    if (newExpanded.has(messageId)) {
+      newExpanded.delete(messageId);
+    } else {
+      newExpanded.add(messageId);
+    }
+    setExpandedSources(newExpanded);
+  };
 
   return (
     <>
@@ -418,41 +396,81 @@ export function ChatPanel() {
                       </div>
                     )}
 
-                    {message.proposal && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setCurrentProposal({
-                            id: message.id,
-                            newContent: message.proposal?.newContent || '',
-                            originalContent: message.proposal?.originalContent || '',
-                            reason: message.proposal?.reason || '',
-                            timestamp: new Date(message.timestamp),
-                          })
-                        }
-                        className="mt-3 px-3 py-1.5 bg-white/20 hover:bg-white/30 rounded-lg text-xs font-medium transition-colors flex items-center gap-1"
-                      >
-                        <svg
-                          className="w-4 h-4"
-                          fill="none"
-                          stroke="currentColor"
-                          viewBox="0 0 24 24"
+                    {/* Source Documents - Collapsible */}
+                    {message.sourceDocuments && message.sourceDocuments.length > 0 && (
+                      <div className="mt-2 border-t border-gray-300 pt-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const newExpanded = new Set(expandedSources);
+                            if (newExpanded.has(message.id)) {
+                              newExpanded.delete(message.id);
+                            } else {
+                              newExpanded.add(message.id);
+                            }
+                            setExpandedSources(newExpanded);
+                          }}
+                          className="flex items-center gap-1 text-xs text-gray-600 hover:text-gray-900 transition-colors"
                         >
-                          <path
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            strokeWidth={2}
-                            d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
-                          />
-                          <path
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            strokeWidth={2}
-                            d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"
-                          />
-                        </svg>
-                        View proposed changes
-                      </button>
+                          <svg
+                            className={`w-3 h-3 transition-transform ${expandedSources.has(message.id) ? 'rotate-90' : ''}`}
+                            fill="none"
+                            stroke="currentColor"
+                            viewBox="0 0 24 24"
+                          >
+                            <path
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              strokeWidth={2}
+                              d="M9 5l7 7-7 7"
+                            />
+                          </svg>
+                          {message.sourceDocuments.length} source{message.sourceDocuments.length > 1 ? 's' : ''}
+                        </button>
+                        {expandedSources.has(message.id) && (
+                          <div className="mt-2 space-y-1">
+                            {message.sourceDocuments.map((doc) => (
+                              <button
+                                key={doc.id}
+                                type="button"
+                                onClick={() => setViewingDocument(doc)}
+                                className="w-full flex items-center gap-2 p-2 bg-gray-50 hover:bg-gray-100 rounded text-xs transition-colors text-left"
+                              >
+                                <svg
+                                  className="w-4 h-4 text-blue-600 flex-shrink-0"
+                                  fill="none"
+                                  stroke="currentColor"
+                                  viewBox="0 0 24 24"
+                                >
+                                  <path
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                    strokeWidth={2}
+                                    d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
+                                  />
+                                </svg>
+                                <div className="flex-1 min-w-0">
+                                  <div className="font-medium text-gray-900 truncate">{doc.title}</div>
+                                  <div className="text-gray-500 truncate">{doc.category}</div>
+                                </div>
+                                <svg
+                                  className="w-4 h-4 text-gray-400 flex-shrink-0"
+                                  fill="none"
+                                  stroke="currentColor"
+                                  viewBox="0 0 24 24"
+                                >
+                                  <path
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                    strokeWidth={2}
+                                    d="M9 5l7 7-7 7"
+                                  />
+                                </svg>
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </div>
                     )}
                   </div>
                   <span className="text-xs text-gray-500 mt-1 px-1">
@@ -491,23 +509,28 @@ export function ChatPanel() {
                     {isThinking && currentThoughtProcess && (
                       <div className="mb-3 pb-3 border-b border-gray-300">
                         <div className="flex items-center gap-2 text-xs text-gray-600 mb-2">
-                          <div className="flex gap-1">
-                            <div
-                              className="w-2 h-2 bg-red-600 rounded-full animate-bounce"
-                              style={{ animationDelay: '0ms' }}
-                            ></div>
-                            <div
-                              className="w-2 h-2 bg-red-600 rounded-full animate-bounce"
-                              style={{ animationDelay: '150ms' }}
-                            ></div>
-                            <div
-                              className="w-2 h-2 bg-red-600 rounded-full animate-bounce"
-                              style={{ animationDelay: '300ms' }}
-                            ></div>
-                          </div>
-                          <span className="font-medium">Analyzing...</span>
+                          <svg
+                            className="w-4 h-4 text-red-600 animate-spin"
+                            fill="none"
+                            viewBox="0 0 24 24"
+                          >
+                            <circle
+                              className="opacity-25"
+                              cx="12"
+                              cy="12"
+                              r="10"
+                              stroke="currentColor"
+                              strokeWidth="4"
+                            ></circle>
+                            <path
+                              className="opacity-75"
+                              fill="currentColor"
+                              d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+                            ></path>
+                          </svg>
+                          <span className="font-medium">Processing request...</span>
                         </div>
-                        <div className="text-xs font-mono text-gray-700 whitespace-pre-wrap">
+                        <div className="text-xs font-mono text-gray-700 whitespace-pre-wrap bg-gray-50 p-2 rounded">
                           {currentThoughtProcess}
                         </div>
                       </div>
@@ -697,12 +720,10 @@ export function ChatPanel() {
         </div>
       </div>
 
-      {currentProposal && (
-        <ProposalPanel
-          proposal={currentProposal}
-          onAccept={handleAcceptProposal}
-          onReject={handleRejectProposal}
-          onClose={() => setCurrentProposal(null)}
+      {viewingDocument && (
+        <DocumentViewer
+          document={viewingDocument}
+          onClose={() => setViewingDocument(null)}
         />
       )}
     </>
