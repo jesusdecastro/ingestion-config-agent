@@ -45,6 +45,7 @@ function Show-Help {
     Write-Host "  test-coverage      Run tests with coverage report"
     Write-Host "  lint               Run code quality checks"
     Write-Host "  format             Auto-format Python code"
+    Write-Host "  reingest-kb        Reingest knowledge base into FAISS"
     Write-Host "  clean              Clean temporary files"
     Write-Host ""
     Write-Host "Web Commands:" -ForegroundColor Yellow
@@ -200,6 +201,55 @@ switch ($Command.ToLower()) {
     "test-coverage" { Invoke-TestCoverage }
     "lint" { Invoke-PythonLint }
     "format" { Invoke-PythonFormat }
+    "reingest-kb" { 
+        Write-Header "Reingesting Knowledge Base"
+        
+        Write-Host "Configuring environment for SSL bypass..." -ForegroundColor Yellow
+        
+        # Set all possible SSL bypass variables
+        $env:PYTHONHTTPSVERIFY = "0"
+        $env:CURL_CA_BUNDLE = ""
+        $env:REQUESTS_CA_BUNDLE = ""
+        $env:SSL_CERT_FILE = ""
+        $env:PIP_TRUSTED_HOST = "pypi.org files.pythonhosted.org pypi.python.org"
+        $env:UV_INSECURE = "1"
+        
+        Write-Host "Running reingestion script directly with Python..." -ForegroundColor Cyan
+        Write-Host ""
+        
+        try {
+            # Use python directly from venv instead of uv run
+            $pythonPath = ".venv\Scripts\python.exe"
+            
+            if (-not (Test-Path $pythonPath)) {
+                Write-ErrorMsg "Virtual environment not found. Run: .\make.ps1 setup"
+                return
+            }
+            
+            & $pythonPath backend/scripts/reingest_knowledge_base.py
+            
+            if ($LASTEXITCODE -eq 0) {
+                Write-Host ""
+                Write-Success "Knowledge base reingestion completed!"
+                Write-Host ""
+                Write-Host "Next steps:" -ForegroundColor Cyan
+                Write-Host "  1. Restart server: .\make.ps1 server" -ForegroundColor Gray
+                Write-Host "  2. Test in UI: 'Genera un contrato ODCS simple'" -ForegroundColor Gray
+            } else {
+                Write-ErrorMsg "Reingestion failed with exit code: $LASTEXITCODE"
+            }
+        } catch {
+            Write-ErrorMsg "Reingestion failed: $_"
+            Write-Host ""
+            Write-Host "Error details: $($_.Exception.Message)" -ForegroundColor Red
+            throw
+        } finally {
+            # Clean up environment variables
+            Remove-Item Env:\PYTHONHTTPSVERIFY -ErrorAction SilentlyContinue
+            Remove-Item Env:\PIP_TRUSTED_HOST -ErrorAction SilentlyContinue
+            Remove-Item Env:\UV_INSECURE -ErrorAction SilentlyContinue
+        }
+    }
     "clean" { Invoke-PythonClean }
     
     # Web Commands

@@ -13,6 +13,33 @@ function Start-FullStack {
     Write-Header "Starting Full Stack Application"
     Set-AwsEnvironment
     
+    # Kill existing processes on ports
+    Write-Step "Checking for existing processes..."
+    $portsToCheck = @(
+        @{Port = $Config.PythonBridgePort; Name = "Python Bridge"},
+        @{Port = $Config.ApiPort; Name = "API Server"},
+        @{Port = $Config.WebPort; Name = "Web App"}
+    )
+    
+    foreach ($portInfo in $portsToCheck) {
+        $port = $portInfo.Port
+        $name = $portInfo.Name
+        
+        try {
+            $connection = Get-NetTCPConnection -LocalPort $port -ErrorAction SilentlyContinue
+            if ($connection) {
+                $processId = $connection.OwningProcess
+                Write-WarningMsg "Found existing $name process on port $port (PID: $processId)"
+                Write-Step "Stopping process..."
+                Stop-Process -Id $processId -Force -ErrorAction SilentlyContinue
+                Start-Sleep -Milliseconds 500
+                Write-Success "Stopped existing $name process"
+            }
+        } catch {
+            # Port not in use, continue
+        }
+    }
+    
     # Check AWS credentials first
     Write-Step "Verifying AWS credentials..."
     if (-not (Test-AwsCredentials)) {

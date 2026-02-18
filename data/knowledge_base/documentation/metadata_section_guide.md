@@ -28,7 +28,9 @@ api_version: "1.0.0"
 ### kind
 **Purpose**: Identifies the type of contract document.
 
-**Value**: Must always be `"DataContract"` for ODCS contracts.
+**Value**: Must always be `"DataContract"` for ODCS contracts (string with quotes).
+
+**Pydantic Type**: `str` (required)
 
 **Example**:
 ```yaml
@@ -36,6 +38,8 @@ kind: "DataContract"
 ```
 
 **Why it matters**: This field allows systems to distinguish ODCS DataContracts from other contract types in multi-contract environments.
+
+**Common Mistake**: Using `kind: DataContract` without quotes will cause validation errors in some parsers.
 
 ---
 

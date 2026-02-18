@@ -40,6 +40,8 @@ scheduler: "aws-step-functions"
 ### schedule
 **Purpose**: Defines the frequency and timing of pipeline execution.
 
+**Pydantic Type**: `dict[str, Any]` (required)
+
 **Format**: Dictionary with scheduling parameters
 
 **Common Patterns**:
@@ -49,23 +51,30 @@ scheduler: "aws-step-functions"
 # Daily at 2 AM
 schedule:
   cron: "0 2 * * *"
+  timezone: "UTC"
 
 # Every hour
 schedule:
   cron: "0 * * * *"
+  timezone: "UTC"
 
 # Every 15 minutes
 schedule:
   cron: "*/15 * * * *"
+  timezone: "UTC"
 
 # Weekly on Monday at 3 AM
 schedule:
   cron: "0 3 * * 1"
+  timezone: "America/New_York"
 
 # Monthly on 1st at midnight
 schedule:
   cron: "0 0 1 * *"
+  timezone: "UTC"
 ```
+
+**Note**: Always include `timezone` in the schedule dictionary for clarity.
 
 #### Interval-based Scheduling
 ```yaml
