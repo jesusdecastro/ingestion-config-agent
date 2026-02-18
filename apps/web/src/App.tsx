@@ -5,6 +5,7 @@ import { ProjectsPage } from './pages/ProjectsPage';
 import { SetupPage } from './pages/SetupPage';
 import { TemplatesPage } from './pages/TemplatesPage';
 import { WelcomePage } from './pages/WelcomePage';
+import { KnowledgeBasePage } from './pages/KnowledgeBasePage';
 
 function App() {
   return (
@@ -14,6 +15,7 @@ function App() {
         <Route path="/setup" element={<SetupPage />} />
         <Route path="/projects" element={<ProjectsPage />} />
         <Route path="/templates" element={<TemplatesPage />} />
+        <Route path="/knowledge" element={<KnowledgeBasePage />} />
         <Route path="/editor/:id?" element={<EditorPage />} />
       </Routes>
     </Layout>
