@@ -1,23 +1,23 @@
 # ODCS Agent - AI-Powered DataContract Assistant
 
-> **⚠️ Proof of Concept**: This is an experimental POC for exploring AI-powered ODCS DataContract generation. The code is functional but not production-ready. Expect rough edges, incomplete error handling, and areas needing refactoring.
+> **WARNING - Proof of Concept**: This is an experimental POC for exploring AI-powered ODCS DataContract generation. The code is functional but not production-ready. Expect rough edges, incomplete error handling, and areas needing refactoring.
 
 [![Python](https://img.shields.io/badge/Python-3.11+-blue.svg)](https://www.python.org/downloads/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.0+-blue.svg)](https://www.typescriptlang.org/)
 [![AWS Bedrock](https://img.shields.io/badge/AWS-Bedrock-orange.svg)](https://aws.amazon.com/bedrock/)
 [![Status](https://img.shields.io/badge/Status-POC-yellow.svg)](docs/status/2026-02-18-agent-fixes.md)
 
-## ⚠️ POC Disclaimer
+## POC Disclaimer
 
 **This is a Proof of Concept, not production software.**
 
 **What this means:**
-- ✅ **Functional**: Core features work and demonstrate the concept
-- ⚠️ **Incomplete**: Missing comprehensive error handling, edge case coverage
-- ⚠️ **Unoptimized**: Performance and scalability not prioritized
-- ⚠️ **Limited Testing**: Basic testing only, no comprehensive test suite
-- ⚠️ **Evolving**: APIs and architecture may change significantly
-- ⚠️ **Documentation**: May lag behind code changes
+- **Functional**: Core features work and demonstrate the concept
+- **Incomplete**: Missing comprehensive error handling, edge case coverage
+- **Unoptimized**: Performance and scalability not prioritized
+- **Limited Testing**: Basic testing only, no comprehensive test suite
+- **Evolving**: APIs and architecture may change significantly
+- **Documentation**: May lag behind code changes
 
 **Use for:**
 - Exploring AI-powered contract generation
@@ -31,7 +31,7 @@
 - Sensitive data processing
 - High-availability requirements
 
-## 📋 Table of Contents
+## Table of Contents
 
 - [Overview](#overview)
 - [Key Features](#key-features)
@@ -42,7 +42,7 @@
 - [Contributing](#contributing)
 - [License](#license)
 
-## 🎯 Overview
+## Overview
 
 ODCS Agent is an intelligent assistant that helps data engineers create, validate, and manage ODCS DataContracts for Databricks and AWS environments. It combines:
 
@@ -61,33 +61,33 @@ ODCS Agent is an intelligent assistant that helps data engineers create, validat
 - Ingestion schedules and sources
 - Transformation logic
 
-## ✨ Key Features
+## Key Features
 
-### 🤖 Intelligent Agent
+### Intelligent Agent
 - **Context-Aware**: Understands current editor content and conversation history
 - **Tool-Augmented**: Uses specialized tools for documentation search, validation, and template loading
 - **Streaming Responses**: Real-time feedback as the agent generates contracts
 - **Multi-turn Conversations**: Maintains context across multiple interactions
 
-### 📚 RAG Knowledge Base
+### RAG Knowledge Base
 - **23 ODCS Documents**: Comprehensive specifications, examples, and best practices
 - **Semantic Search**: FAISS vector store with Bedrock Titan embeddings (1024 dimensions)
 - **Quality Scoring**: Ranks results by relevance and confidence
 - **Auto-Reingestion**: Easy updates when documentation changes
 
-### ✅ Validation System
+### Validation System
 - **Pydantic Models**: Strict validation against ODCS v1.0.0 schema
 - **Detailed Errors**: Clear, actionable error messages with fix suggestions
 - **Field-Level Validation**: Validates individual sections and fields
 - **Production-Ready**: Ensures generated contracts are immediately usable
 
-### 🎨 Interactive IDE
+### Interactive IDE
 - **Monaco Editor**: Full-featured YAML editor with syntax highlighting
 - **Proposal System**: Review and accept/reject AI-generated changes
 - **Diff View**: See exactly what changed before accepting
 - **Session Management**: Save and load work sessions
 
-## 🏗️ Architecture
+## Architecture
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
@@ -140,7 +140,7 @@ ODCS Agent is an intelligent assistant that helps data engineers create, validat
 - AWS SSO for authentication
 - Local development with hot reload
 
-## 🚀 Quick Start
+## Quick Start
 
 ### Prerequisites
 
@@ -191,7 +191,7 @@ Try these commands in the chat:
 
 The agent will generate a valid contract and propose it for review.
 
-## 📖 Documentation
+## Documentation
 
 ### Core Documentation
 - **[Architecture Guide](docs/ARCHITECTURE.md)** - System design and components
@@ -239,11 +239,11 @@ odcs-agent/
 └── scripts/              # Build and utility scripts
 ```
 
-## 🛠️ Development
+## Development
 
 ### Code Quality Status
 
-**⚠️ POC Code Quality Notice:**
+**WARNING - POC Code Quality Notice:**
 
 This codebase prioritizes functionality over polish. Expect:
 
@@ -319,7 +319,7 @@ This codebase prioritizes functionality over polish. Expect:
 - **TypeScript**: ESLint + Prettier
 - **Commits**: Conventional Commits format
 
-## 🤝 Contributing
+## Contributing
 
 We welcome contributions! Please see [CONTRIBUTING.md](CONTRIBUTING.md) for:
 - Code of Conduct
@@ -337,12 +337,12 @@ We welcome contributions! Please see [CONTRIBUTING.md](CONTRIBUTING.md) for:
 6. Push to your fork (`git push origin feature/amazing-feature`)
 7. Open a Pull Request
 
-## 📊 Project Status
+## Project Status
 
 **Current Version**: 0.1.0 (Proof of Concept)  
 **Last Updated**: 2026-02-18
 
-### ✅ What Works
+### What Works
 
 - Agent generates ODCS contracts using Claude Sonnet 4.5
 - RAG system retrieves relevant documentation (23 documents)
@@ -352,7 +352,7 @@ We welcome contributions! Please see [CONTRIBUTING.md](CONTRIBUTING.md) for:
 - Session management for saving work
 - Template system with 5 base templates
 
-### ⚠️ Known Limitations
+### Known Limitations
 
 **Code Quality:**
 - Minimal error handling in many paths
@@ -380,13 +380,13 @@ We welcome contributions! Please see [CONTRIBUTING.md](CONTRIBUTING.md) for:
 - No monitoring or alerting
 - No backup/recovery
 
-### 🚧 In Progress
+### In Progress
 
 - Automated testing suite
 - Error handling improvements
 - Code refactoring and cleanup
 
-### 📋 Planned Improvements
+### Planned Improvements
 
 **Short Term (1-3 months):**
 - Comprehensive test suite (unit, integration, property-based)
@@ -406,21 +406,21 @@ We welcome contributions! Please see [CONTRIBUTING.md](CONTRIBUTING.md) for:
 - Contract diff/merge tools
 - Enterprise features (SSO, RBAC, audit logs)
 
-## 📝 License
+## License
 
 This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
 
-## 🙏 Acknowledgments
+## Acknowledgments
 
 - [Strands Agents](https://github.com/strands-ai/strands-agents) - Agent framework
 - [ODCS](https://github.com/bitol-io/open-data-contract-standard) - Data contract standard
 - [AWS Bedrock](https://aws.amazon.com/bedrock/) - AI model hosting
 - [FAISS](https://github.com/facebookresearch/faiss) - Vector search
 
-## 📧 Contact
+## Contact
 
 For questions or support, please open an issue on GitHub.
 
 ---
 
-**Built with ❤️ for the data engineering community**
+**Built for the data engineering community**
